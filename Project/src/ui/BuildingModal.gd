@@ -27,7 +27,7 @@ func _ready() -> void:
 	add_child(_root)
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.01, 0.02, 0.04, 0.78)
+	dim.color = Color(0.010, 0.008, 0.006, 0.82)
 	_root.add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -35,10 +35,10 @@ func _ready() -> void:
 	_panel = PanelContainer.new()
 	_panel.custom_minimum_size = Vector2(1000 if _mobile else 720, 0)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.055, 0.075, 0.115, 0.99)
-	style.border_color = Color(0.40, 0.52, 0.70, 0.98)
+	style.bg_color = Color(0.055, 0.047, 0.038, 0.99)
+	style.border_color = Color(0.48, 0.39, 0.23, 0.98)
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
+	style.set_corner_radius_all(2)
 	style.content_margin_left = 18
 	style.content_margin_right = 18
 	style.content_margin_top = 16
@@ -56,22 +56,22 @@ func _ready() -> void:
 	_portrait = PortraitView.new()
 	_portrait.custom_minimum_size = Vector2(64 if _mobile else 52, 64 if _mobile else 52)
 	portrait_row.add_child(_portrait)
-	_level = _label("", 20 if _mobile else 16, Color(0.90, 0.95, 1.0))
+	_level = _label("", 20 if _mobile else 16, Color(0.86, 0.82, 0.71))
 	_level.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	portrait_row.add_child(_level)
-	_cost = _label("", 17 if _mobile else 14, Color(0.72, 0.85, 0.72))
+	_cost = _label("", 17 if _mobile else 14, Color(0.70, 0.76, 0.54))
 	box.add_child(_cost)
 	var assign_row := HBoxContainer.new()
 	assign_row.add_theme_constant_override("separation", 8)
 	box.add_child(assign_row)
-	assign_row.add_child(_label("Назначить:", 16 if _mobile else 14, Color(0.78, 0.84, 0.94)))
+	assign_row.add_child(_label("Назначить:", 16 if _mobile else 14, Color(0.66, 0.62, 0.52)))
 	_assign = OptionButton.new()
 	_assign.custom_minimum_size = Vector2(0, 68 if _mobile else 38)
 	_assign.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_assign.add_theme_font_size_override("font_size", 17 if _mobile else 14)
 	_assign.item_selected.connect(_on_assign_selected)
 	assign_row.add_child(_assign)
-	_status = _label("", 16 if _mobile else 14, Color(0.70, 0.90, 0.75))
+	_status = _label("", 16 if _mobile else 14, Color(0.68, 0.78, 0.55))
 	box.add_child(_status)
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
@@ -103,10 +103,10 @@ func _button(text: String, width: int) -> Button:
 	button.add_theme_font_size_override("font_size", 17 if _mobile else 14)
 	button.clip_text = true
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.12, 0.17, 0.25, 0.98)
-	style.border_color = Color(0.36, 0.48, 0.65, 0.98)
+	style.bg_color = Color(0.105, 0.088, 0.068, 0.98)
+	style.border_color = Color(0.42, 0.34, 0.20, 0.98)
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(5)
+	style.set_corner_radius_all(2)
 	button.add_theme_stylebox_override("normal", style)
 	return button
 

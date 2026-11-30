@@ -209,6 +209,12 @@ func _test_battle() -> void:
 			var description: String = battle._describe_skill(skills[0])
 			_check(description.contains("дальность"), "skill description has range")
 			_check(description.contains("Энергия"), "skill description has energy")
+			var icon_id: String = battle._skill_icon_id(skills[0])
+			_check(ResourceLoader.exists("res://assets/generated/icons/%s.png" % icon_id),
+				"skill icon file resolves: " + icon_id)
+			_check(ResourceLoader.exists(
+				"res://assets/generated/icons/%s.png" % battle._item_icon_id("food_shaurma")),
+				"item icon file resolves")
 	battle.queue_free()
 	await process_frame
 	await process_frame

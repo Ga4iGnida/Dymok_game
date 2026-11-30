@@ -7,8 +7,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
-  "background_color": "#12141c",
-  "theme_color": "#1f2430",
+  "background_color": "#12100d",
+  "theme_color": "#2a2115",
   "icons": [
     {
       "src": "./assets/generated/pwa_icon_192.png",
@@ -23,7 +23,7 @@
       "purpose": "any"
     },
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2312141c'/%3E%3Cpath d='M32 6 58 32 32 58 6 32Z' fill='%235b9bd7'/%3E%3Cpath d='M32 18 46 32 32 46 18 32Z' fill='%23f0d98a'/%3E%3C/svg%3E",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2312100d'/%3E%3Cpath d='M32 6 58 32 32 58 6 32Z' fill='%238a6a37'/%3E%3Cpath d='M32 18 46 32 32 46 18 32Z' fill='%23f0d98a'/%3E%3C/svg%3E",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"

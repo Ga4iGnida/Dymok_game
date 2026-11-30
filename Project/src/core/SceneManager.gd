@@ -34,7 +34,7 @@ func _build_fade() -> void:
 	add_child(_fade_layer)
 	_fade_rect = ColorRect.new()
 	_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fade_rect.color = Color(0.02, 0.03, 0.05, 0.0)
+	_fade_rect.color = Color(0.012, 0.010, 0.007, 0.0)
 	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade_layer.add_child(_fade_rect)
 
@@ -48,17 +48,17 @@ func _build_rotate_overlay() -> void:
 	_rotate_layer.add_child(_rotate_root)
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.02, 0.03, 0.05, 1.0)
+	dim.color = Color(0.012, 0.010, 0.007, 1.0)
 	_rotate_root.add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_rotate_root.add_child(center)
 	_rotate_panel = PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.10, 0.16, 1.0)
-	style.border_color = Color(0.96, 0.77, 0.26, 1.0)
+	style.bg_color = Color(0.055, 0.047, 0.038, 1.0)
+	style.border_color = Color(0.76, 0.60, 0.32, 1.0)
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
+	style.set_corner_radius_all(2)
 	style.content_margin_left = 26
 	style.content_margin_right = 26
 	style.content_margin_top = 22
@@ -86,7 +86,7 @@ func _build_rotate_overlay() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 34)
-	hint.add_theme_color_override("font_color", Color(0.88, 0.92, 0.97))
+	hint.add_theme_color_override("font_color", Color(0.86, 0.82, 0.71))
 	box.add_child(hint)
 	_rotate_root.visible = false
 

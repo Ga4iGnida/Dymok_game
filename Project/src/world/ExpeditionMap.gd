@@ -13,13 +13,13 @@ var player: WorldPlayer
 var hud: WorldHUD
 var event_modal: ExpeditionEventModal
 var crates: Array[Dictionary] = [
-	{"id": "crate_a", "rect": Rect2(590, 395, 64, 52), "tugriki": 30, "wood": 2, "materials": 1, "stone": 0},
+	{"id": "crate_a", "rect": Rect2(768, 624, 64, 52), "tugriki": 30, "wood": 2, "materials": 1, "stone": 0},
 	{"id": "crate_b", "rect": Rect2(900, 655, 64, 52), "tugriki": 45, "wood": 3, "materials": 2, "stone": 1},
 ]
 var groups: Array[Dictionary] = [
 	{
 		"id": "aggressive_clients", "name": "Агрессивные клиенты",
-		"rect": Rect2(765, 405, 92, 90), "xp": 45, "tugriki": 35,
+		"rect": Rect2(854, 515, 92, 90), "xp": 45, "tugriki": 35,
 		"materials": {"wood": 2, "building_materials": 1, "stone": 0},
 		"enemies": [
 			{"id": "client_1", "name": "Клиент с претензией", "cell": Vector2i(13, 7), "hp": 5},
@@ -70,7 +70,7 @@ func _blocker_rects() -> Array[Rect2]:
 	# World-space silhouettes of the painted courtyard. The backdrop is a world
 	# sprite, so these stay aligned while the camera follows the player.
 	return [
-		Rect2(0, 210, 570, 390),       # left sheds
+		Rect2(0, 210, 820, 390),       # left sheds
 		Rect2(1550, 0, 250, 520),      # right yard wall
 		Rect2(1320, 200, 240, 280),    # right stairs
 		Rect2(1230, 330, 230, 270),    # kiosk

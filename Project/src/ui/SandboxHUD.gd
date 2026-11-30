@@ -35,15 +35,15 @@ const ACTION_KEYS: Array = [
 	"ultimate", "attack", "rest", "revive", "item", "end_turn", "surrender"
 ]
 
-const C_PANEL_BG := Color(0.045, 0.062, 0.096, 0.94)
-const C_PANEL_BORDER := Color(0.17, 0.25, 0.38, 0.95)
+const C_PANEL_BG := Color(0.042, 0.036, 0.028, 0.95)
+const C_PANEL_BORDER := Color(0.28, 0.23, 0.15, 0.95)
 const C_GOLD := Color(0.96, 0.77, 0.26)
-const C_ALLY := Color(0.43, 0.72, 1.0)
-const C_ENEMY := Color(1.0, 0.44, 0.40)
-const C_TEXT := Color(0.88, 0.92, 0.97)
-const C_MUTED := Color(0.64, 0.71, 0.82)
-const C_HP := Color(0.40, 0.82, 0.52)
-const C_ENERGY := Color(0.40, 0.66, 0.96)
+const C_ALLY := Color(0.76, 0.60, 0.32)
+const C_ENEMY := Color(0.84, 0.35, 0.28)
+const C_TEXT := Color(0.88, 0.84, 0.73)
+const C_MUTED := Color(0.60, 0.56, 0.46)
+const C_HP := Color(0.45, 0.62, 0.35)
+const C_ENERGY := Color(0.38, 0.55, 0.62)
 
 var _root: Control
 var _timeline_panel: PanelContainer
@@ -208,7 +208,10 @@ func _apply_metrics(size: Vector2) -> void:
 	_timeline_height = (
 		2 * _chip_height + _bar_height + 3 * _gap + 2 * _pad
 	)
-	_status_height = maxi(_button_height + 2 * _pad, 3 * _font_size + 2 * _pad + 8)
+	_status_height = maxi(
+		_button_height + 2 * _pad,
+		(6 * _font_size + 2 * _pad + 10) if _mobile else (5 * _font_size + 2 * _pad + 10)
+	)
 	_controls_height = _button_height + 2 * _pad
 	_party_height = clampi(roundi(h * 0.52), 300, 380)
 	_card_height = maxi(
@@ -378,10 +381,10 @@ func _button_style(background: Color, border: Color, radius: int, content: int =
 	return style
 
 func _apply_button_styles(button: Button, radius: int, highlight: bool = false) -> void:
-	var border := C_GOLD if highlight else Color(0.34, 0.43, 0.58)
-	var border_hover := Color(1.0, 0.86, 0.40) if highlight else Color(0.48, 0.62, 0.82)
-	var normal_bg := Color(0.24, 0.18, 0.06) if highlight else Color(0.13, 0.17, 0.24)
-	var hover_bg := Color(0.32, 0.24, 0.08) if highlight else Color(0.18, 0.24, 0.34)
+	var border := C_GOLD if highlight else Color(0.36, 0.29, 0.18)
+	var border_hover := Color(1.0, 0.86, 0.40) if highlight else Color(0.58, 0.46, 0.27)
+	var normal_bg := Color(0.24, 0.18, 0.06) if highlight else Color(0.12, 0.10, 0.075)
+	var hover_bg := Color(0.32, 0.24, 0.08) if highlight else Color(0.18, 0.14, 0.09)
 	button.add_theme_stylebox_override(
 		"normal", _button_style(normal_bg, border, radius)
 	)
@@ -708,7 +711,7 @@ func _apply_card_style(button: Button, active: bool) -> void:
 		"normal", _button_style(bg, border, 5, 0)
 	)
 	button.add_theme_stylebox_override(
-		"hover", _button_style(Color(0.12, 0.17, 0.25, 0.98), C_ALLY, 5, 0)
+		"hover", _button_style(Color(0.18, 0.14, 0.09, 0.98), C_ALLY, 5, 0)
 	)
 	button.add_theme_stylebox_override(
 		"pressed", _button_style(Color(0.10, 0.13, 0.19, 0.98), C_GOLD, 5, 0)
@@ -975,7 +978,7 @@ func _build_backpack() -> void:
 	_root.add_child(_backpack_overlay)
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.015, 0.02, 0.03, 0.82)
+	dim.color = Color(0.010, 0.008, 0.006, 0.84)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_backpack_overlay.add_child(dim)
 	var center := CenterContainer.new()
@@ -983,10 +986,10 @@ func _build_backpack() -> void:
 	_backpack_overlay.add_child(center)
 	_backpack_panel = PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.055, 0.065, 0.075, 0.99)
+	style.bg_color = Color(0.055, 0.047, 0.038, 0.99)
 	style.border_color = C_GOLD
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(4)
+	style.set_corner_radius_all(2)
 	style.content_margin_left = 12
 	style.content_margin_right = 12
 	style.content_margin_top = 10
@@ -1074,7 +1077,7 @@ func _backpack_row(icon: Texture2D, title: String, description: String, count: S
 	if not action.is_empty():
 		var use := _make_button(
 			"backpack_use_%d" % index, action, Callable(),
-			_min_touch if _mobile else 92, false
+			210 if _mobile else 92, false
 		)
 		use.disabled = not enabled
 		use.pressed.connect(func() -> void: backpack_item_requested.emit(index))
@@ -1092,7 +1095,7 @@ func _rebuild_backpack_list() -> void:
 		var data: Dictionary = _quick_items[i] if _quick_items[i] is Dictionary else {}
 		var description := String(data.get("description", "Расходник"))
 		_backpack_row(
-			_icon_texture(String(data.get("id", "")), description),
+			_icon_texture(String(data.get("icon", data.get("id", ""))), description),
 			String(data.get("name", "Предмет")),
 			description,
 			"×%d" % int(data.get("count", 0)),
@@ -1155,8 +1158,10 @@ func _build_status_panel() -> void:
 	_info_label = _make_label("", maxi(9, _font_size - 1))
 	_info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info_label.clip_text = true
-	_info_label.custom_minimum_size.y = 2 * (_font_size - 1) + 6
+	_info_label.clip_text = false
+	_info_label.custom_minimum_size.y = (
+		(4 * (_font_size - 1) + 8) if _mobile else (3 * (_font_size - 1) + 6)
+	)
 	texts.add_child(_info_label)
 	# Legacy data sources stay intact for the compact status line.
 	_selection_label = _make_label("", _font_size)
@@ -1501,7 +1506,7 @@ func _render_party_card(index: int, data: Dictionary) -> void:
 		var segments: Array = row["segments"]
 		for j in range(segments.size()):
 			(segments[j] as ColorRect).color = (
-				C_ENEMY if j < ko_bar else Color(0.16, 0.18, 0.24, 0.95)
+				C_ENEMY if j < ko_bar else Color(0.16, 0.14, 0.11, 0.95)
 			)
 	button.disabled = id.is_empty()
 	button.tooltip_text = "%s · XP/HP %d/%d · Энергия %d/%d · Ульта %d%%" % [
@@ -1532,7 +1537,7 @@ func set_quick_items(items: Array) -> void:
 		button.clip_text = true
 		button.disabled = not bool(data.get("available", true))
 		button.icon = _icon_texture(
-			String(data.get("id", "")), String(data.get("description", ""))
+			String(data.get("icon", data.get("id", ""))), String(data.get("description", ""))
 		)
 		button.icon_alignment = 0
 		button.vertical_icon_alignment = 1

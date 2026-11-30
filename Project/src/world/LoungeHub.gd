@@ -115,7 +115,7 @@ func _make_portrait_panel(rect: Rect2, world_size: float) -> PanelContainer:
 	panel.add_theme_stylebox_override("panel", style)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.custom_minimum_size = Vector2(world_size, world_size)
-	panel.position = rect.position + Vector2(4, 4)
+	panel.position = rect.get_center() - Vector2(world_size, world_size) * 0.5
 	add_child(panel)
 	return panel
 

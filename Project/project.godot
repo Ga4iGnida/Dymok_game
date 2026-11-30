@@ -42,4 +42,4 @@ pointing/emulate_mouse_from_touch=false
 textures/canvas_textures/default_texture_filter=0
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-environment/defaults/default_clear_color=Color(0.070588, 0.082353, 0.113725, 1)
+environment/defaults/default_clear_color=Color(0.027451, 0.023529, 0.019608, 1)

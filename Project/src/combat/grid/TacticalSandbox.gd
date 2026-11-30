@@ -2097,8 +2097,10 @@ func _refresh_quick_items() -> void:
 	var economy: TurnEconomy = economies.get(_current_id)
 	var entries: Array = []
 	for item in quick_items:
+		var item_id := String(item.get("id", ""))
 		entries.append({
-			"id": String(item.get("id", "")),
+			"id": item_id,
+			"icon": _item_icon_id(item_id),
 			"name": String(item.get("name", "Предмет")),
 			"count": int(item.get("count", 0)),
 			"description": String(item.get("description", "Расходник")),
@@ -2128,6 +2130,28 @@ func _effect_strength(value: float) -> String:
 	if absf(value) <= 1.0001:
 		return "%d%%" % roundi(absf(value) * 100.0)
 	return str(roundi(absf(value)))
+
+func _skill_icon_id(skill: SkillData) -> String:
+	if skill == null:
+		return "skill_melee"
+	if skill.targets_allies:
+		return "skill_support"
+	for effect in skill.effects:
+		if typeof(effect) == TYPE_DICTIONARY:
+			var id := String(effect.get("id", "")).to_upper()
+			if ["STUN", "SLOW", "FREEZE", "ROOT", "SILENCE", "FEAR", "SLEEP", "DISPEL_BUFF"].has(id):
+				return "skill_control"
+	return "skill_melee" if skill.is_melee else "skill_ranged"
+
+func _item_icon_id(item_id: String) -> String:
+	match item_id:
+		"food_shaurma":
+			return "item_food"
+		"drink_energy":
+			return "item_drink"
+		"medkit":
+			return "item_medkit"
+	return "item_backpack"
 
 func _describe_skill(skill: SkillData) -> String:
 	if skill == null:
@@ -2206,7 +2230,7 @@ func _refresh_actions() -> void:
 			),
 			"range": skill.range if skill != null else 0,
 			"description": _describe_skill(skill),
-			"icon": skill.id if skill != null else "",
+			"icon": _skill_icon_id(skill),
 		})
 	var can_item := (
 		active_ally and economy != null and economy.can_use_item()

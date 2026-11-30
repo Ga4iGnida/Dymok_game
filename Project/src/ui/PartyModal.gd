@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_child(_root)
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.01, 0.02, 0.04, 0.78)
+	dim.color = Color(0.010, 0.008, 0.006, 0.82)
 	_root.add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -29,10 +29,10 @@ func _ready() -> void:
 	_panel = PanelContainer.new()
 	_panel.custom_minimum_size = Vector2(900 if _mobile else 650, 0)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.055, 0.075, 0.115, 0.99)
-	style.border_color = Color(0.40, 0.52, 0.70, 0.98)
+	style.bg_color = Color(0.055, 0.047, 0.038, 0.99)
+	style.border_color = Color(0.48, 0.39, 0.23, 0.98)
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
+	style.set_corner_radius_all(2)
 	style.content_margin_left = 18
 	style.content_margin_right = 18
 	style.content_margin_top = 16
@@ -49,7 +49,7 @@ func _ready() -> void:
 	box.add_child(title)
 	_status = Label.new()
 	_status.add_theme_font_size_override("font_size", 16 if _mobile else 14)
-	_status.add_theme_color_override("font_color", Color(0.72, 0.85, 0.72))
+	_status.add_theme_color_override("font_color", Color(0.70, 0.76, 0.54))
 	box.add_child(_status)
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -78,11 +78,11 @@ func _ready() -> void:
 		label.text = character.display_name if character != null else id
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.add_theme_font_size_override("font_size", 18 if _mobile else 15)
-		label.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+		label.add_theme_color_override("font_color", Color(0.86, 0.82, 0.71))
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(label)
-		portrait.set_character(id, label.text, Color(0.42, 0.70, 1.0))
+		portrait.set_character(id, label.text, Color(0.72, 0.56, 0.30))
 		_portraits[id] = portrait
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
