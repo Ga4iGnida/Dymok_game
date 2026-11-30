@@ -1,0 +1,139 @@
+{
+  "schema_version": 2,
+  "source": "GDD v0.18, section 4.5",
+  "characters": [
+    {
+      "id": "newcomer",
+      "display_name": "Новенький",
+      "is_protagonist": true,
+      "role": "Универсал / крафтер",
+      "move_range": 4,
+      "special": {"strength": 10, "perception": 10, "endurance": 10, "charisma": 10, "intelligence": 10, "agility": 10, "luck": 10},
+      "weapon_levels": {"blunt": 60},
+      "passive_id": "newcomer_craft",
+      "passive_name": "Крафт навыков",
+      "passive_description": "Только Новенький совмещает два базовых навыка одного типа; в мид-гейме — две Ульты одного типа.",
+      "skills": [
+        {"id": "nc_strike", "display_name": "Дымный удар", "short_name": "Удар", "skill_type": "melee", "damage": 9, "energy_cost": 5, "range": 1, "is_melee": true, "guaranteed_hit": true, "effects": [{"id": "BURN", "duration": 2, "strength": 3.0}]},
+        {"id": "nc_shot", "display_name": "Прицельный выстрел", "short_name": "Выстрел", "skill_type": "ranged", "damage": 10, "energy_cost": 6, "range": 4, "is_melee": false, "effects": [{"id": "BLEED", "duration": 2, "strength": 20.0}]},
+        {"id": "nc_guard", "display_name": "Дымовая завеса", "short_name": "Завеса", "skill_type": "support", "damage": 0, "energy_cost": 5, "range": 2, "is_melee": false, "targets_allies": true, "effects": [{"id": "SHIELD", "duration": 2, "strength": 14.0}, {"id": "EVASION_UP", "duration": 2, "strength": 0.10}]},
+        {"id": "nc_breath", "display_name": "Второе дыхание", "short_name": "Дыхание", "skill_type": "support", "damage": 0, "energy_cost": 7, "range": 2, "is_melee": false, "targets_allies": true, "effects": [{"id": "HEAL", "duration": 0, "strength": 18.0}]}
+      ],
+      "ultimate": {"id": "nc_ult", "display_name": "Дымный шквал", "short_name": "Шквал", "skill_type": "ultimate", "damage": 22, "energy_cost": 0, "range": 3, "is_melee": false, "is_ultimate": true, "guaranteed_hit": true, "targets_all_enemies": true, "effects": [{"id": "BURN", "duration": 2, "strength": 4.0}]}
+    },
+    {
+      "id": "tanya",
+      "display_name": "Таня",
+      "is_protagonist": false,
+      "role": "Боец / берсерк",
+      "move_range": 3,
+      "special": {"strength": 18, "perception": 6, "endurance": 14, "charisma": 10, "intelligence": 8, "agility": 16, "luck": 10},
+      "weapon_levels": {"blunt": 75, "blade": 65},
+      "passive_id": "wild_hangover",
+      "passive_name": "Дикое похмелье",
+      "passive_description": "Каждый активный дебаф или DoT на Тане усиливает её исходящий урон и скорость шкалы инициативы.",
+      "skills": [
+        {"id": "tanya_chair", "display_name": "Стулом по хребту", "short_name": "Стул", "skill_type": "melee", "damage": 18, "energy_cost": 6, "range": 1, "is_melee": true, "effects": [{"id": "STUN", "duration": 1, "strength": 1.0, "chance": 0.35}]},
+        {"id": "tanya_sweep", "display_name": "Весенний разнос", "short_name": "Разнос", "skill_type": "melee", "damage": 12, "energy_cost": 7, "range": 1, "is_melee": true, "effects": [{"id": "BLEED", "duration": 2, "strength": 25.0}, {"id": "ACCURACY_DOWN", "duration": 2, "strength": 0.10}]},
+        {"id": "tanya_fact", "display_name": "Факт в ебало", "short_name": "Факт", "skill_type": "melee", "damage": 16, "energy_cost": 7, "range": 1, "is_melee": true, "effects": [{"id": "SHIELD_BREAK", "duration": 0, "strength": 10.0}]},
+        {"id": "tanya_ten", "display_name": "Не буди в 10 утра", "short_name": "Не буди", "skill_type": "support", "damage": 0, "energy_cost": 5, "range": 0, "is_melee": false, "targets_allies": true, "effects": [{"id": "TOXICITY", "duration": 0, "strength": 20.0}, {"id": "ATTACK_UP", "duration": 2, "strength": 0.20}, {"id": "HASTE", "duration": 2, "strength": 0.20}]}
+      ],
+      "ultimate": {"id": "tanya_ult", "display_name": "ПГВГ: Разъёб стулом", "short_name": "ПГВГ", "skill_type": "ultimate", "damage": 16, "energy_cost": 0, "range": 1, "is_melee": true, "is_ultimate": true, "hits": 3, "effects": [{"id": "STUN", "duration": 1, "strength": 1.0, "chance": 1.0}], "description": "Три удара; урон растёт от дебафов/DoT на Тане, финал гарантированно оглушает."}
+    },
+    {
+      "id": "liza",
+      "display_name": "Лиза",
+      "is_protagonist": false,
+      "role": "Поддержка / клинсер",
+      "move_range": 3,
+      "special": {"strength": 6, "perception": 14, "endurance": 8, "charisma": 18, "intelligence": 16, "agility": 10, "luck": 8},
+      "weapon_levels": {"gadgets": 70, "thrown": 60},
+      "passive_id": "groundhog_watch",
+      "passive_name": "Суслик на стрёме",
+      "passive_description": "Попытки контроля по союзникам копят заряд, усиливающий следующее лечение или рассеивание Лизы.",
+      "skills": [
+        {"id": "liza_heal", "display_name": "Откачать срочно!", "short_name": "Откачать", "skill_type": "support", "damage": 0, "energy_cost": 8, "range": 4, "is_melee": false, "targets_allies": true, "effects": [{"id": "HEAL", "duration": 0, "strength": 22.0}, {"id": "CLEANSE_DOT", "duration": 0}, {"id": "REVIVE", "duration": 0}]},
+        {"id": "liza_borders", "display_name": "Личные границы", "short_name": "Границы", "skill_type": "support", "damage": 0, "energy_cost": 6, "range": 3, "is_melee": false, "targets_allies": true, "effects": [{"id": "SHIELD", "duration": 2, "strength": 18.0}, {"id": "CONTROL_RESIST", "duration": 2, "strength": 0.20}]},
+        {"id": "liza_snob", "display_name": "Сбить спесь", "short_name": "Спесь", "skill_type": "ranged", "damage": 5, "energy_cost": 6, "range": 4, "is_melee": false, "effects": [{"id": "DISPEL_BUFF", "duration": 0}, {"id": "SLOW", "duration": 2}, {"id": "ATTACK_DOWN", "duration": 2, "strength": 0.15}]},
+        {"id": "liza_jab", "display_name": "Ядовитый подкол", "short_name": "Подкол", "skill_type": "ranged", "damage": 8, "energy_cost": 7, "range": 4, "is_melee": false, "effects": [{"id": "POISON", "duration": 2, "strength": 30.0}, {"id": "ATTACK_DOWN", "duration": 2, "strength": 0.15}, {"id": "BUFF_SUPPRESSION", "duration": 2, "strength": 30.0}]}
+      ],
+      "ultimate": {"id": "liza_ult", "display_name": "Барабанная дробь Суслика", "short_name": "Дробь", "skill_type": "ultimate", "damage": 0, "energy_cost": 0, "range": 99, "is_melee": false, "is_ultimate": true, "targets_allies": true, "effects": [{"id": "CLEANSE_ALL", "duration": 0}, {"id": "GROUP_HEAL", "duration": 0, "strength": 14.0}], "description": "Очищает контроль и дебафы отряда, лечит всех и ослабляет самого опасного врага."}
+    },
+    {
+      "id": "rita",
+      "display_name": "Марго (Рита)",
+      "is_protagonist": false,
+      "role": "Контролёр / стеклянная пушка",
+      "move_range": 3,
+      "special": {"strength": 8, "perception": 16, "endurance": 6, "charisma": 10, "intelligence": 8, "agility": 18, "luck": 15},
+      "weapon_levels": {"blade": 75, "ranged": 60},
+      "passive_id": "knife_not_roach",
+      "passive_name": "Лучше ножом, чем увидеть таракана",
+      "passive_description": "При Страхе или вплотную подошедшей угрозе получает Уклонение и гарантированный крит следующей атакой.",
+      "skills": [
+        {"id": "rita_clean", "display_name": "Отчёт за чистоту", "short_name": "Отчёт", "skill_type": "melee", "damage": 10, "energy_cost": 6, "range": 2, "is_melee": false, "effects": [{"id": "SHIELD_BREAK", "duration": 0, "strength": 8.0}]},
+        {"id": "rita_tomatoes", "display_name": "Завяли помидоры", "short_name": "Помид.", "skill_type": "ranged", "damage": 9, "energy_cost": 6, "range": 4, "is_melee": false, "effects": [{"id": "SLOW", "duration": 2}, {"id": "ATTACK_DOWN", "duration": 2, "strength": 0.12}]},
+        {"id": "rita_dota", "display_name": "Он не играл в Доту", "short_name": "Дота", "skill_type": "melee", "damage": 15, "energy_cost": 6, "range": 1, "is_melee": true, "effects": [{"id": "BLEED", "duration": 2, "strength": 20.0}]},
+        {"id": "rita_nerve", "display_name": "Скрипичный нерв", "short_name": "Нерв", "skill_type": "support", "damage": 0, "energy_cost": 5, "range": 0, "is_melee": false, "targets_allies": true, "effects": [{"id": "EVASION_UP", "duration": 2, "strength": 0.15}, {"id": "CRIT_UP", "duration": 2, "strength": 0.20}]}
+      ],
+      "ultimate": {"id": "rita_ult", "display_name": "Как-то грубо... но по делу", "short_name": "Грубо", "skill_type": "ultimate", "damage": 20, "energy_cost": 0, "range": 4, "is_melee": false, "is_ultimate": true, "targets_all_enemies": true, "effects": [{"id": "DISPEL_BUFF", "duration": 0}, {"id": "STUN", "duration": 1, "strength": 1.0}], "description": "Конусная волна с высоким крит-уроном, рассеиванием бафов и оглушением."}
+    },
+    {
+      "id": "zhenya",
+      "display_name": "Женя",
+      "is_protagonist": false,
+      "role": "Гемблер / хаос-ДПС",
+      "move_range": 3,
+      "special": {"strength": 7, "perception": 9, "endurance": 7, "charisma": 10, "intelligence": 18, "agility": 14, "luck": 18},
+      "weapon_levels": {"thrown": 70, "gadgets": 65},
+      "passive_id": "dodep",
+      "passive_name": "Додеп",
+      "passive_description": "Слабый ролл или отсутствие крита копит «Азарт»: растёт шанс крита и лучшего исхода следующего броска до джекпота.",
+      "skills": [
+        {"id": "zhenya_bet", "display_name": "Ставка на красное/чёрное", "short_name": "Ставка", "skill_type": "ranged", "damage": 11, "energy_cost": 5, "range": 4, "is_melee": false, "effects": [{"id": "BURN", "duration": 2, "strength": 4.0}]},
+        {"id": "zhenya_bluff", "display_name": "Блеф с покерфейсом", "short_name": "Блеф", "skill_type": "ranged", "damage": 4, "energy_cost": 6, "range": 4, "is_melee": false, "effects": [{"id": "FEAR", "duration": 2}, {"id": "SILENCE", "duration": 2}]},
+        {"id": "zhenya_slot", "display_name": "Подкрученный слот", "short_name": "Слот", "skill_type": "support", "damage": 0, "energy_cost": 6, "range": 3, "is_melee": false, "targets_allies": true, "effects": [{"id": "ENERGY_RESTORE", "duration": 0, "strength": 14.0}, {"id": "HASTE", "duration": 2, "strength": 0.15}]},
+        {"id": "zhenya_credit", "display_name": "Додеп в кредит", "short_name": "Кредит", "skill_type": "support", "damage": 0, "energy_cost": 0, "range": 0, "is_melee": false, "targets_allies": true, "effects": [{"id": "SELF_HP_COST", "duration": 0, "strength": 10.0}, {"id": "AP_BONUS", "duration": 0, "strength": 1.0}, {"id": "ENERGY_RESTORE", "duration": 0, "strength": 15.0}, {"id": "MAX_ROLL", "duration": 0}]}
+      ],
+      "ultimate": {"id": "zhenya_ult", "display_name": "Олл-ин 777", "short_name": "777", "skill_type": "ultimate", "damage": 12, "energy_cost": 0, "range": 5, "is_melee": false, "is_ultimate": true, "targets_all_enemies": true, "effects": [{"id": "STUN", "duration": 1}, {"id": "FREEZE", "duration": 1}, {"id": "VULNERABILITY", "duration": 2, "strength": 0.15}, {"id": "SHIELD_BREAK", "duration": 0, "strength": 10.0}], "description": "Три барабана по области; три одинаковых — джекпот с двойным критом и возвратом половины шкалы."}
+    },
+    {
+      "id": "artem",
+      "display_name": "Артём",
+      "is_protagonist": false,
+      "role": "Защитник / танк-контролёр",
+      "move_range": 2,
+      "special": {"strength": 15, "perception": 8, "endurance": 20, "charisma": 9, "intelligence": 8, "agility": 6, "luck": 8},
+      "weapon_levels": {"blunt": 70, "gadgets": 70, "unarmed": 65},
+      "passive_id": "five_liters",
+      "passive_name": "Пять литров на одного",
+      "passive_description": "Любой напиток из Бара действует на Артёма на +1 ход и даёт Щит.",
+      "skills": [
+        {"id": "artem_tape", "display_name": "Замотать скотчем", "short_name": "Скотч", "skill_type": "control", "damage": 4, "energy_cost": 5, "range": 3, "is_melee": false, "effects": [{"id": "ROOT", "duration": 2}]},
+        {"id": "artem_pipe", "display_name": "Чаша Фанелка", "short_name": "Фанелка", "skill_type": "ranged", "damage": 6, "energy_cost": 7, "range": 3, "is_melee": false, "targets_all_enemies": true, "effects": [{"id": "BURN", "duration": 2, "strength": 3.0}, {"id": "ACCURACY_DOWN", "duration": 2, "strength": 0.08}]},
+        {"id": "artem_stance", "display_name": "В 8 на ватс не отвечаю", "short_name": "Ватс", "skill_type": "support", "damage": 0, "energy_cost": 5, "range": 0, "is_melee": false, "targets_allies": true, "effects": [{"id": "RESIST_UP", "duration": 2, "strength": 0.15}, {"id": "CONTROL_RESIST", "duration": 2, "strength": 0.25}]},
+        {"id": "artem_ram", "display_name": "Складской таран", "short_name": "Таран", "skill_type": "melee", "damage": 16, "energy_cost": 6, "range": 1, "is_melee": true, "effects": [{"id": "SHIELD", "duration": 2, "strength": 10.0}]}
+      ],
+      "ultimate": {"id": "artem_ult", "display_name": "Заказ на 1 Лям", "short_name": "1 Лям", "skill_type": "ultimate", "damage": 24, "energy_cost": 0, "range": 8, "is_melee": false, "is_ultimate": true, "guaranteed_hit": true, "targets_all_enemies": true, "effects": [{"id": "STUN", "duration": 1}], "description": "Грузовая паллета по линии врагов: массовый урон и оглушение."}
+    },
+    {
+      "id": "ruslan",
+      "display_name": "Руслан",
+      "is_protagonist": false,
+      "role": "Командир-гибрид / разгон темпа",
+      "move_range": 3,
+      "special": {"strength": 17, "perception": 10, "endurance": 12, "charisma": 17, "intelligence": 10, "agility": 15, "luck": 9},
+      "weapon_levels": {"unarmed": 75, "ranged": 65},
+      "passive_id": "online_25_8",
+      "passive_name": "На связи 25/8",
+      "passive_description": "Начинает бой с продвинутой шкалой инициативы и ускоряет союзников при командных комбо.",
+      "skills": [
+        {"id": "ruslan_duplicate", "display_name": "Продублируй заявку!", "short_name": "Заявка", "skill_type": "support", "damage": 0, "energy_cost": 5, "range": 3, "is_melee": false, "targets_allies": true, "effects": [{"id": "HASTE", "duration": 2, "strength": 0.18}, {"id": "ATTACK_UP", "duration": 2, "strength": 0.16}]},
+        {"id": "ruslan_psych", "display_name": "Ночной психолог", "short_name": "Психолог", "skill_type": "support", "damage": 0, "energy_cost": 6, "range": 3, "is_melee": false, "targets_allies": true, "effects": [{"id": "CLEANSE_ALL", "duration": 0}, {"id": "RESIST_UP", "duration": 2, "strength": 0.12}]},
+        {"id": "ruslan_gym", "display_name": "Зал в 4 утра", "short_name": "Зал", "skill_type": "melee", "damage": 17, "energy_cost": 6, "range": 1, "is_melee": true, "effects": [{"id": "PENETRATION", "duration": 0, "strength": 0.15}]},
+        {"id": "ruslan_reprimand", "display_name": "Выговор с занесением", "short_name": "Выговор", "skill_type": "ranged", "damage": 6, "energy_cost": 5, "range": 4, "is_melee": false, "effects": [{"id": "VULNERABILITY", "duration": 2, "strength": 0.15}, {"id": "RESIST_DOWN", "duration": 2, "strength": 0.12}]}
+      ],
+      "ultimate": {"id": "ruslan_ult", "display_name": "Инвентаризация", "short_name": "Инвентарь", "skill_type": "ultimate", "damage": 8, "energy_cost": 0, "range": 99, "is_melee": false, "is_ultimate": true, "targets_all_enemies": true, "effects": [{"id": "DISPEL_BUFF", "duration": 0}, {"id": "ATTACK_DOWN", "duration": 2, "strength": 0.20}, {"id": "RESIST_DOWN", "duration": 2, "strength": 0.15}, {"id": "SLOW", "duration": 2}], "description": "Рассеивает бафы и режет щиты всех врагов, вешает «недостачу»; за снятое ускоряет и усиливает отряд."}
+    }
+  ]
+}
