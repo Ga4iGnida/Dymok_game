@@ -1,25 +1,34 @@
 extends Node2D
 
-## 2D expedition courtyard: invisible grid movement, loot, two groups, and the exit.
+## Courtyard expedition: high-resolution walkability, readable actors, loot,
+## two groups and an exit. The painted background remains a single world layer;
+## props with visual depth are separate foreground sprites.
 
 const WORLD_SIZE := Vector2(1800, 900)
-const DEFAULT_START := Vector2(850, 620)
+const BG_SIZE := Vector2(1365, 768)
+const DEFAULT_START := Vector2(989, 527)
 const ICON_DIR := "res://assets/generated/sprites/"
+const FOREGROUND_DIR := "res://assets/generated/foreground/"
 const CELL := 60.0
 const GRID_SIZE := Vector2i(30, 15)
+const FINE_CELL := 20.0
+const FINE_SIZE := Vector2i(90, 45)
 const SPAWN_SPACING := 2
+const PLAYER_HEIGHT := 88.0
+const ENEMY_HEIGHT := 72.0
+const EVENT_SPAWN := Vector2(1050, 650)
 
 var player: WorldPlayer
 var hud: WorldHUD
 var event_modal: ExpeditionEventModal
 var crates: Array[Dictionary] = [
-	{"id": "crate_a", "rect": Rect2(768, 624, 64, 52), "tugriki": 30, "wood": 2, "materials": 1, "stone": 0},
-	{"id": "crate_b", "rect": Rect2(900, 655, 64, 52), "tugriki": 45, "wood": 3, "materials": 2, "stone": 1},
+	{"id": "crate_a", "rect": _bg_rect(700, 430, 70, 55), "tugriki": 30, "wood": 2, "materials": 1, "stone": 0},
+	{"id": "crate_b", "rect": _bg_rect(780, 430, 70, 55), "tugriki": 45, "wood": 3, "materials": 2, "stone": 1},
 ]
 var groups: Array[Dictionary] = [
 	{
 		"id": "aggressive_clients", "name": "Агрессивные клиенты",
-		"rect": Rect2(854, 515, 92, 90), "xp": 45, "tugriki": 35,
+		"rect": _bg_rect(730, 390, 92, 90), "xp": 45, "tugriki": 35,
 		"materials": {"wood": 2, "building_materials": 1, "stone": 0},
 		"enemies": [
 			{"id": "client_1", "name": "Клиент с претензией", "cell": Vector2i(13, 7), "hp": 5},
@@ -27,7 +36,7 @@ var groups: Array[Dictionary] = [
 	},
 	{
 		"id": "resellers", "name": "Перекупы палёнки",
-		"rect": Rect2(1005, 525, 96, 92), "xp": 60, "tugriki": 55,
+		"rect": _bg_rect(800, 560, 96, 92), "xp": 60, "tugriki": 55,
 		"materials": {"wood": 1, "building_materials": 2, "stone": 1},
 		"enemies": [
 			{"id": "dealer_1", "name": "Перекуп", "cell": Vector2i(17, 9)},
@@ -36,16 +45,20 @@ var groups: Array[Dictionary] = [
 		],
 	},
 ]
-var _exit_rect := Rect2(1130, 600, 140, 90)
+var _exit_rect := _bg_rect(850, 550, 92, 70)
 var _crate_nodes: Dictionary = {}
 var _group_nodes: Dictionary = {}
+var _foreground_nodes: Array[Sprite2D] = []
 var _event_node: Sprite2D
 var _active_marker: Dictionary = {}
 var _active_key: String = ""
 var _last_refresh_ms: int = 0
 var _blocked: Array[bool] = []
+var _walk_blocked: Array[bool] = []
 var _occupied: Array[Vector2i] = []
 var _path: Array[Vector2i] = []
+var _path_points: Array[Vector2] = []
+var _last_published_mask: int = -1
 
 func _ready() -> void:
 	GameState.initialize()
@@ -56,6 +69,7 @@ func _ready() -> void:
 	_build_grid()
 	_place_markers()
 	_build_backdrop()
+	_build_foreground()
 	_build_world()
 	_build_player()
 	_build_markers()
@@ -66,19 +80,42 @@ func _ready() -> void:
 		hud.show_toast("Двор у Немировича 147. Собери лут и зачисти группы.", 4.0)
 	queue_redraw()
 
-func _blocker_rects() -> Array[Rect2]:
-	# World-space silhouettes of the painted courtyard. The backdrop is a world
-	# sprite, so these stay aligned while the camera follows the player.
+func _bg_point(x: float, y: float) -> Vector2:
+	return Vector2(x * WORLD_SIZE.x / BG_SIZE.x, y * WORLD_SIZE.y / BG_SIZE.y)
+
+func _bg_rect(x: float, y: float, w: float, h: float) -> Rect2:
+	return Rect2(_bg_point(x, y), Vector2(w, h) * WORLD_SIZE / BG_SIZE)
+
+func _bg_poly(points: Array) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	for point in points:
+		result.append(_bg_point(float(point[0]), float(point[1])))
+	return result
+
+func _obstacle_defs() -> Array[Dictionary]:
+	# Source-space silhouettes of the visible courtyard props. They are scaled
+	# through _bg_point so the mask and the stretched backdrop share geometry.
 	return [
-		Rect2(0, 210, 820, 390),       # left sheds
-		Rect2(1550, 0, 250, 520),      # right yard wall
-		Rect2(1320, 200, 240, 280),    # right stairs
-		Rect2(1230, 330, 230, 270),    # kiosk
-		Rect2(1110, 340, 120, 280),    # phone booth
-		Rect2(1360, 670, 350, 200),    # parked car
-		Rect2(550, 720, 420, 180),     # crate stack
-		Rect2(430, 650, 130, 200),     # barrels
-		Rect2(0, 720, 330, 180),       # lower stairs
+		{"name": "left_sheds", "points": _bg_poly([Vector2(0, 215), Vector2(690, 215), Vector2(690, 505), Vector2(0, 505)]),
+			"blocks_movement": true, "blocks_los": true, "foreground": false},
+		{"name": "shed_annex", "points": _bg_poly([Vector2(680, 230), Vector2(820, 230), Vector2(820, 430), Vector2(680, 430)]),
+			"blocks_movement": true, "blocks_los": true, "foreground": false},
+		{"name": "lower_stairs", "points": _bg_poly([Vector2(0, 600), Vector2(350, 600), Vector2(350, 780), Vector2(0, 780)]),
+			"blocks_movement": true, "blocks_los": true, "foreground": false},
+		{"name": "crate_stack", "points": _bg_poly([Vector2(380, 500), Vector2(710, 500), Vector2(710, 735), Vector2(380, 735)]),
+			"blocks_movement": true, "blocks_los": true, "foreground": true},
+		{"name": "barrels", "points": _bg_poly([Vector2(285, 540), Vector2(375, 540), Vector2(375, 710), Vector2(285, 710)]),
+			"blocks_movement": true, "blocks_los": true, "foreground": true},
+		{"name": "right_building", "points": _bg_poly([Vector2(820, 240), Vector2(1050, 240), Vector2(1050, 510), Vector2(820, 510)]),
+			"blocks_movement": true, "blocks_los": true, "foreground": false},
+		{"name": "phone_booth", "points": _bg_poly([Vector2(860, 240), Vector2(955, 240), Vector2(955, 515), Vector2(860, 515)]),
+			"blocks_movement": true, "blocks_los": true, "foreground": true},
+		{"name": "kiosk", "points": _bg_poly([Vector2(955, 320), Vector2(1135, 320), Vector2(1135, 545), Vector2(955, 545)]),
+			"blocks_movement": true, "blocks_los": true, "foreground": true},
+		{"name": "car", "points": _bg_poly([Vector2(1060, 630), Vector2(1320, 630), Vector2(1320, 775), Vector2(1060, 775)]),
+			"blocks_movement": true, "blocks_los": true, "foreground": true},
+		{"name": "right_wall", "points": _bg_poly([Vector2(1300, 200), Vector2(1365, 200), Vector2(1365, 700), Vector2(1300, 700)]),
+			"blocks_movement": true, "blocks_los": true, "foreground": false},
 	]
 
 func _cell_key(cell: Vector2i) -> int:
@@ -93,25 +130,47 @@ func _cell_of(point: Vector2) -> Vector2i:
 func _cell_center(cell: Vector2i) -> Vector2:
 	return (Vector2(cell) + Vector2(0.5, 0.5)) * CELL
 
+func _fine_of(point: Vector2) -> Vector2i:
+	return Vector2i(
+		clampi(int(floor(point.x / FINE_CELL)), 0, FINE_SIZE.x - 1),
+		clampi(int(floor(point.y / FINE_CELL)), 0, FINE_SIZE.y - 1)
+	)
+
+func _fine_center(cell: Vector2i) -> Vector2:
+	return (Vector2(cell) + Vector2(0.5, 0.5)) * FINE_CELL
+
+func _fine_key(cell: Vector2i) -> int:
+	return cell.x + cell.y * FINE_SIZE.x
+
+func _walk_point_free(point: Vector2) -> bool:
+	if point.x < FINE_CELL or point.y < _bg_point(0, 230).y \
+		or point.x > WORLD_SIZE.x - FINE_CELL or point.y > _bg_point(0, 760).y:
+		return false
+	for def in _obstacle_defs():
+		if bool(def.get("blocks_movement", false)) and Geometry2D.is_point_in_polygon(point, def["points"]):
+			return false
+	return true
+
 func _build_grid() -> void:
+	_walk_blocked.clear()
+	for y in range(FINE_SIZE.y):
+		for x in range(FINE_SIZE.x):
+			_walk_blocked.append(not _walk_point_free(_fine_center(Vector2i(x, y))))
 	_blocked.clear()
-	var blockers := _blocker_rects()
 	for y in range(GRID_SIZE.y):
 		for x in range(GRID_SIZE.x):
-			var center := _cell_center(Vector2i(x, y))
-			var blocked := center.x < CELL * 0.5 or center.x > WORLD_SIZE.x - CELL * 0.5 \
-				or center.y < CELL * 0.5 or center.y > WORLD_SIZE.y - CELL * 0.5
-			if not blocked:
-				for rect in blockers:
-					if rect.grow(8.0).has_point(center):
-						blocked = true
-						break
-			_blocked.append(blocked)
+			_blocked.append(not _walk_point_free(_cell_center(Vector2i(x, y))))
+	_last_published_mask = -1
 
 func _cell_free(cell: Vector2i) -> bool:
 	if cell.x < 0 or cell.y < 0 or cell.x >= GRID_SIZE.x or cell.y >= GRID_SIZE.y:
 		return false
 	return not _blocked[_cell_key(cell)]
+
+func _fine_free(cell: Vector2i) -> bool:
+	if cell.x < 0 or cell.y < 0 or cell.x >= FINE_SIZE.x or cell.y >= FINE_SIZE.y:
+		return false
+	return not _walk_blocked[_fine_key(cell)]
 
 func _spacing_ok(cell: Vector2i, occupied: Array[Vector2i], spacing: int) -> bool:
 	for other in occupied:
@@ -119,7 +178,16 @@ func _spacing_ok(cell: Vector2i, occupied: Array[Vector2i], spacing: int) -> boo
 			return false
 	return true
 
-func _nearest_free_cell(preferred: Vector2, occupied: Array[Vector2i], spacing: int) -> Vector2i:
+func _footprint_free(center: Vector2, radius: float) -> bool:
+	for y in range(-2, 3):
+		for x in range(-2, 3):
+			if Vector2(x, y).length() * FINE_CELL > radius:
+				continue
+			if not _fine_free(_fine_of(center + Vector2(x, y) * FINE_CELL)):
+				return false
+	return true
+
+func _nearest_free_cell(preferred: Vector2, occupied: Array[Vector2i], spacing: int, footprint: float = 18.0) -> Vector2i:
 	var origin := _cell_of(preferred)
 	var max_radius := maxi(GRID_SIZE.x, GRID_SIZE.y)
 	for pass_index in range(2):
@@ -134,7 +202,10 @@ func _nearest_free_cell(preferred: Vector2, occupied: Array[Vector2i], spacing: 
 					var cell := origin + Vector2i(dx, dy)
 					if not _cell_free(cell) or not _spacing_ok(cell, occupied, required_spacing):
 						continue
-					var distance := _cell_center(cell).distance_squared_to(preferred)
+					var center := _cell_center(cell)
+					if not _footprint_free(center, footprint):
+						continue
+					var distance := center.distance_squared_to(preferred)
 					if distance < best_distance:
 						best_distance = distance
 						best = cell
@@ -146,12 +217,12 @@ func _place_markers() -> void:
 	_occupied = [_cell_of(_exit_rect.get_center())]
 	for crate in crates:
 		var rect: Rect2 = crate["rect"]
-		var cell := _nearest_free_cell(rect.get_center(), _occupied, SPAWN_SPACING)
+		var cell := _nearest_free_cell(rect.get_center(), _occupied, SPAWN_SPACING, 28.0)
 		_occupied.append(cell)
 		crate["rect"] = Rect2(_cell_center(cell) - rect.size * 0.5, rect.size)
 	for group in groups:
 		var rect: Rect2 = group["rect"]
-		var cell := _nearest_free_cell(rect.get_center(), _occupied, SPAWN_SPACING)
+		var cell := _nearest_free_cell(rect.get_center(), _occupied, SPAWN_SPACING, 34.0)
 		_occupied.append(cell)
 		group["cell"] = cell
 		var enemy_cells: Array[Vector2i] = []
@@ -162,7 +233,7 @@ func _place_markers() -> void:
 			var offsets := [Vector2(CELL, 0), Vector2(-CELL, 0), Vector2(0, CELL), Vector2(0, -CELL)]
 			for i in range(enemy_count):
 				var preferred: Vector2 = _cell_center(cell) + offsets[i % offsets.size()]
-				var enemy_cell := _nearest_free_cell(preferred, _occupied, 1)
+				var enemy_cell := _nearest_free_cell(preferred, _occupied, 1, 24.0)
 				enemy_cells.append(enemy_cell)
 				_occupied.append(enemy_cell)
 		group["enemy_cells"] = enemy_cells
@@ -175,7 +246,11 @@ func _place_markers() -> void:
 		group["rect"] = union.grow(14.0)
 	var event := GameState.get_expedition_event()
 	if not event.is_empty():
-		var event_cell := _nearest_free_cell(_event_rect().get_center(), _occupied, SPAWN_SPACING)
+		# Keep the event in the visible middle-right yard. Old saves may contain
+		# the pre-Task10 point in the crate stack or under the mobile HUD.
+		var event_cell := _cell_of(EVENT_SPAWN)
+		if not _cell_free(event_cell):
+			event_cell = _nearest_free_cell(EVENT_SPAWN, _occupied, SPAWN_SPACING, 28.0)
 		_occupied.append(event_cell)
 		var center := _cell_center(event_cell)
 		event["position"] = {"x": center.x, "y": center.y}
@@ -183,7 +258,7 @@ func _place_markers() -> void:
 	var saved_start := GameState.get_expedition_position(DEFAULT_START)
 	if saved_start.length() < CELL:
 		saved_start = DEFAULT_START
-	var start_cell := _nearest_free_cell(saved_start, _occupied, 1)
+	var start_cell := _nearest_free_cell(saved_start, _occupied, 1, 30.0)
 	GameState.set_expedition_position(_cell_center(start_cell))
 
 func _build_backdrop() -> void:
@@ -200,26 +275,45 @@ func _build_backdrop() -> void:
 	rect.z_index = -100
 	add_child(rect)
 
-func _build_world() -> void:
-	for rect in _blocker_rects():
-		_add_wall(rect)
+func _build_foreground() -> void:
+	# Transparent cut-outs of the baked props. Each sprite uses its foot point as
+	# z-index, so a player in front draws over it and a player behind is hidden.
+	var props := [
+		{"id": "crate_stack", "rect": _bg_rect(380, 490, 335, 255), "foot": _bg_point(650, 735)},
+		{"id": "barrels", "rect": _bg_rect(280, 530, 100, 190), "foot": _bg_point(350, 710)},
+		{"id": "phone_booth", "rect": _bg_rect(850, 230, 115, 295), "foot": _bg_point(925, 515)},
+		{"id": "kiosk", "rect": _bg_rect(945, 310, 200, 245), "foot": _bg_point(1110, 545)},
+		{"id": "car", "rect": _bg_rect(1050, 620, 280, 165), "foot": _bg_point(1290, 775)},
+	]
+	for prop in props:
+		var path := FOREGROUND_DIR + String(prop["id"]) + ".png"
+		if not ResourceLoader.exists(path):
+			continue
+		var sprite := Sprite2D.new()
+		sprite.texture = load(path) as Texture2D
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sprite.centered = false
+		var rect: Rect2 = prop["rect"]
+		sprite.position = rect.position
+		sprite.scale = Vector2(WORLD_SIZE.x / BG_SIZE.x, WORLD_SIZE.y / BG_SIZE.y)
+		sprite.z_as_relative = false
+		sprite.z_index = int((prop["foot"] as Vector2).y)
+		add_child(sprite)
+		_foreground_nodes.append(sprite)
 
-func _add_wall(rect: Rect2) -> void:
-	var body := StaticBody2D.new()
-	var shape := CollisionShape2D.new()
-	var box := RectangleShape2D.new()
-	box.size = rect.size
-	shape.shape = box
-	shape.position = rect.position + rect.size * 0.5
-	body.add_child(shape)
-	add_child(body)
+func _build_world() -> void:
+	# Walkability is the collision contract here. The previous broad static
+	# bodies disagreed with the painted props and could trap the capsule.
+	pass
 
 func _build_player() -> void:
 	player = WorldPlayer.new()
 	player.global_position = GameState.get_expedition_position(DEFAULT_START)
 	player.keyboard_enabled = false
 	add_child(player)
-	player.camera.zoom = Vector2(0.62, 0.62) if WorldHUD.is_mobile_layout() else Vector2(0.78, 0.78)
+	player.actor.height = PLAYER_HEIGHT
+	player.actor.set_character("newcomer")
+	player.camera.zoom = Vector2(1.35, 1.35) if WorldHUD.is_mobile_layout() else Vector2(1.0, 1.0)
 	player.camera.limit_left = 0
 	player.camera.limit_top = 0
 	player.camera.limit_right = int(WORLD_SIZE.x)
@@ -240,7 +334,7 @@ func _make_icon(id: String, height: float) -> Sprite2D:
 func _build_markers() -> void:
 	for crate in crates:
 		var id := String(crate["id"])
-		var icon := _make_icon("icon_crate", 56.0)
+		var icon := _make_icon("icon_crate", 66.0)
 		icon.position = (crate["rect"] as Rect2).get_center()
 		icon.z_index = int(icon.position.y)
 		add_child(icon)
@@ -252,8 +346,8 @@ func _build_markers() -> void:
 		var root := Node2D.new()
 		root.position = center
 		root.z_index = int(center.y)
-		var icon := _make_icon("icon_group", 60.0)
-		icon.position = Vector2(0, -34)
+		var icon := _make_icon("icon_group", 58.0)
+		icon.position = Vector2(0, -78)
 		icon.z_index = 1
 		root.add_child(icon)
 		var enemy_ids: Array[String] = ["enemy_client"]
@@ -261,12 +355,12 @@ func _build_markers() -> void:
 			enemy_ids = ["enemy_reseller", "enemy_reseller", "enemy_dumydym"]
 		var enemy_cells: Array[Vector2i] = group["enemy_cells"]
 		for i in range(enemy_ids.size()):
-			var actor := WorldActor.new(enemy_ids[i], 52.0)
+			var actor := WorldActor.new(enemy_ids[i], ENEMY_HEIGHT)
 			actor.position = _cell_center(enemy_cells[i]) - center
 			root.add_child(actor)
 		add_child(root)
 		_group_nodes[id] = root
-	_event_node = _make_icon("icon_phone", 64.0)
+	_event_node = _make_icon("icon_phone", 72.0)
 	_event_node.z_index = int(_event_rect().get_center().y)
 	add_child(_event_node)
 
@@ -332,21 +426,21 @@ func _process(_delta: float) -> void:
 func _advance_path() -> void:
 	if not is_instance_valid(player):
 		return
-	if not _cell_free(_cell_of(player.global_position)):
-		var safe := _nearest_free_cell(player.global_position, [], 0)
-		player.global_position = _cell_center(safe)
-		_path.clear()
+	if not _fine_free(_fine_of(player.global_position)):
+		var safe := _nearest_walkable_point(player.global_position)
+		player.global_position = safe
+		_path_points.clear()
 		player.stop()
-	if _path.is_empty():
+	if _path_points.is_empty():
 		return
-	var target := _cell_center(_path[0])
+	var target: Vector2 = _path_points[0]
 	if player.global_position.distance_to(target) <= 8.0:
 		player.global_position = target
 		player.stop()
-		_path.remove_at(0)
-		if _path.is_empty():
+		_path_points.remove_at(0)
+		if _path_points.is_empty():
 			return
-		target = _cell_center(_path[0])
+		target = _path_points[0]
 	player.move_to(target)
 
 func _find_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
@@ -380,214 +474,197 @@ func _find_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
 			queue.append(next)
 	return result
 
+func _nearest_walkable_point(preferred: Vector2) -> Vector2:
+	var start := _fine_of(preferred)
+	if _fine_free(start):
+		return preferred
+	for radius in range(1, 30):
+		for dx in range(-radius, radius + 1):
+			for dy in range(-radius, radius + 1):
+				if maxi(abs(dx), abs(dy)) != radius:
+					continue
+				var candidate := start + Vector2i(dx, dy)
+				if _fine_free(candidate):
+					return _fine_center(candidate)
+	return _fine_center(_fine_of(DEFAULT_START))
+
+func _find_walk_path(from_point: Vector2, to_point: Vector2) -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	var from := _fine_of(from_point)
+	var to := _fine_of(to_point)
+	if not _fine_free(to):
+		to = _fine_of(_nearest_walkable_point(to_point))
+	if from == to:
+		return [ _fine_center(to) ]
+	var visited: Dictionary = {}
+	var parent: Dictionary = {}
+	var queue: Array[Vector2i] = [from]
+	visited[_fine_key(from)] = true
+	var directions := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	var head := 0
+	while head < queue.size():
+		var current: Vector2i = queue[head]
+		head += 1
+		for direction in directions:
+			var next: Vector2i = current + direction
+			if not _fine_free(next):
+				continue
+			var key := _fine_key(next)
+			if visited.has(key):
+				continue
+			visited[key] = true
+			parent[key] = current
+			if next == to:
+				var cursor := next
+				while cursor != from:
+					result.push_front(_fine_center(cursor))
+					cursor = parent[_fine_key(cursor)]
+				return result
+			queue.append(next)
+	return result
+
 func _move_to_cell(point: Vector2) -> void:
 	if not is_instance_valid(player):
 		return
-	var from := _cell_of(player.global_position)
-	if not _cell_free(from):
-		from = _nearest_free_cell(player.global_position, [], 0)
-		player.global_position = _cell_center(from)
-	var to := _cell_of(point)
-	if not _cell_free(to):
-		to = _nearest_free_cell(point, [], 0)
-	_path = _find_path(from, to)
-	if not _path.is_empty():
-		player.move_to(_cell_center(_path[0]))
+	var destination := point
+	if not _fine_free(_fine_of(destination)):
+		destination = _nearest_walkable_point(destination)
+	_path_points = _find_walk_path(player.global_position, destination)
+	if not _path_points.is_empty():
+		player.move_to(_path_points[0])
 
 func _update_focus() -> void:
 	if player == null or hud == null:
 		return
-	var hovered := _marker_at(get_global_mouse_position())
-	var near := _nearest_marker(player.global_position, 120.0)
-	var next := hovered if not hovered.is_empty() else near
-	var next_key := String(next.get("key", ""))
-	if next_key != _active_key:
-		_active_marker = next
-		_active_key = next_key
-		queue_redraw()
-	hud.set_hint(_marker_hint(next))
-
-func _marker_at(point: Vector2) -> Dictionary:
-	if _event_rect().grow(24.0).has_point(point):
-		return {"key": "event", "rect": _event_rect()}
-	for crate in crates:
-		var rect: Rect2 = crate["rect"]
-		if rect.grow(24.0).has_point(point):
-			return {"key": "crate", "rect": rect, "data": crate}
-	for group in groups:
-		var rect: Rect2 = group["rect"]
-		if rect.grow(20.0).has_point(point):
-			return {"key": "group", "rect": rect, "data": group}
-	if _exit_rect.grow(32.0).has_point(point):
-		return {"key": "exit", "rect": _exit_rect}
-	return {}
-
-func _rect_distance(rect: Rect2, point: Vector2) -> float:
-	var closest := Vector2(
-		clampf(point.x, rect.position.x, rect.end.x),
-		clampf(point.y, rect.position.y, rect.end.y)
-	)
-	return point.distance_to(closest)
-
-func _nearest_marker(point: Vector2, radius: float) -> Dictionary:
-	var best: Dictionary = {}
-	var best_distance := radius
-	for crate in crates:
-		var rect: Rect2 = crate["rect"]
-		var distance := _rect_distance(rect, point)
-		if distance < best_distance:
-			best_distance = distance
-			best = {"key": "crate", "rect": rect, "data": crate}
-	for group in groups:
-		var rect: Rect2 = group["rect"]
-		var distance := _rect_distance(rect, point)
-		if distance < best_distance:
-			best_distance = distance
-			best = {"key": "group", "rect": rect, "data": group}
-	var event_rect := _event_rect()
-	var event_distance := _rect_distance(event_rect, point)
-	if event_distance < best_distance:
-		best_distance = event_distance
-		best = {"key": "event", "rect": event_rect}
-	if _rect_distance(_exit_rect, point) < best_distance:
-		best = {"key": "exit", "rect": _exit_rect}
-	return best
+	var marker := _marker_at(get_global_mouse_position())
+	_active_marker = marker
+	_active_key = String(marker.get("key", ""))
+	if marker.is_empty():
+		hud.set_hint("")
+	else:
+		hud.set_hint(_marker_hint(marker))
 
 func _marker_hint(marker: Dictionary) -> String:
-	if marker.is_empty():
-		return ""
-	match String(marker.get("key", "")):
+	var kind := String(marker.get("kind", ""))
+	var id := String(marker.get("id", ""))
+	match kind:
 		"crate":
-			var crate: Dictionary = marker["data"]
-			var looted: bool = GameState.expedition_buffer.get("crates_looted", []).has(String(crate["id"]))
-			return "Ящик · +%d Тугриков%s" % [
-				int(crate["tugriki"]), " · пуст" if looted else " · можно взять"
-			]
+			return "Ящик · ЛКМ/тап — обыскать"
 		"group":
-			var group: Dictionary = marker["data"]
-			var defeated: bool = GameState.expedition_buffer.get("defeated_groups", []).has(String(group["id"]))
-			return "%s · +%d XP · +%d Тугриков%s" % [
-				String(group["name"]), int(group["xp"]), int(group["tugriki"]),
-				" · разбита" if defeated else ""
-			]
+			var defeated: Array = GameState.expedition_buffer.get("defeated_groups", [])
+			if defeated.has(id):
+				return "Группа зачищена"
+			return "Группа · ЛКМ/тап — начать бой"
 		"event":
-			var event: Dictionary = GameState.get_expedition_event()
-			if event.is_empty():
-				return ""
-			return "%s%s" % [
-				String(event.get("title", "Событие")),
-				" · решено" if bool(event.get("resolved", false)) else " · нажмите, чтобы открыть"
-			]
+			var event := GameState.get_expedition_event()
+			return "Событие · %s" % String(event.get("title", "Звонок"))
 		"exit":
-			return "Выход · вернуться в Лаундж-бар"
+			return "Выход · завершить вылазку"
 	return ""
 
+func _marker_at(point: Vector2) -> Dictionary:
+	var event := GameState.get_expedition_event()
+	if not event.is_empty() and _event_rect().grow(24.0).has_point(point):
+		return {"kind": "event", "id": String(event.get("id", "event")), "rect": _event_rect()}
+	for crate in crates:
+		if (crate["rect"] as Rect2).grow(24.0).has_point(point):
+			return {"kind": "crate", "id": String(crate["id"]), "rect": crate["rect"]}
+	for group in groups:
+		if (group["rect"] as Rect2).grow(20.0).has_point(point):
+			return {"kind": "group", "id": String(group["id"]), "rect": group["rect"]}
+	if _exit_rect.grow(32.0).has_point(point):
+		return {"kind": "exit", "id": "exit", "rect": _exit_rect}
+	return {}
+
 func _unhandled_input(event: InputEvent) -> void:
-	var click_position := Vector2.ZERO
+	var point := Vector2.ZERO
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		click_position = get_global_mouse_position()
+		point = get_global_mouse_position()
 	elif event is InputEventScreenTouch and event.pressed:
-		click_position = get_canvas_transform().affine_inverse() * event.position
+		point = get_canvas_transform().affine_inverse() * event.position
 	else:
 		return
-	if not GameState.get_expedition_event().is_empty() and _event_rect().grow(24.0).has_point(click_position):
-		event_modal.open(GameState.get_expedition_event())
+	if event_modal != null and event_modal._root.visible:
 		return
-	for crate in crates:
-		if (crate["rect"] as Rect2).grow(24.0).has_point(click_position):
-			_loot_crate(crate)
-			return
-	for group in groups:
-		if (group["rect"] as Rect2).grow(20.0).has_point(click_position):
-			_enter_group(group)
-			return
-	if _exit_rect.grow(32.0).has_point(click_position):
-		_return_to_hub(true)
+	var marker := _marker_at(point)
+	if not marker.is_empty():
+		_activate_marker(marker)
 		return
-	_move_to_cell(click_position)
+	_move_to_cell(point)
 
-func _loot_crate(crate: Dictionary) -> void:
+func _activate_marker(marker: Dictionary) -> void:
+	match String(marker.get("kind", "")):
+		"crate":
+			_open_crate(String(marker.get("id", "")))
+		"group":
+			_open_group(String(marker.get("id", "")))
+		"event":
+			_open_event()
+		"exit":
+			_return_to_hub(true)
+
+func _open_crate(id: String) -> void:
 	var looted: Array = GameState.expedition_buffer.get("crates_looted", [])
-	if looted.has(String(crate["id"])):
+	if looted.has(id):
 		hud.show_toast("Ящик уже пуст.")
 		return
-	looted.append(String(crate["id"]))
-	GameState.expedition_buffer["crates_looted"] = looted
-	GameState.expedition_buffer["loot"]["tugriki"] = int(
-		GameState.expedition_buffer["loot"].get("tugriki", 0)
-	) + int(crate["tugriki"])
-	var mats: Dictionary = GameState.expedition_buffer["materials"]
-	for key in ["wood", "building_materials", "stone"]:
-		var amount := int(crate.get(key if key != "building_materials" else "materials", 0))
-		mats[key] = int(mats.get(key, 0)) + amount
-	hud.show_toast("Ящик: +%d Тугриков, +%d дерева." % [int(crate["tugriki"]), int(crate["wood"])], 3.0)
+	for crate in crates:
+		if String(crate["id"]) != id:
+			continue
+		looted.append(id)
+		GameState.expedition_buffer["crates_looted"] = looted
+		GameState.expedition_buffer["loot"]["tugriki"] = int(GameState.expedition_buffer["loot"].get("tugriki", 0)) + int(crate.get("tugriki", 0))
+		GameState.expedition_buffer["materials"]["wood"] = int(GameState.expedition_buffer["materials"].get("wood", 0)) + int(crate.get("wood", 0))
+		GameState.expedition_buffer["materials"]["building_materials"] = int(GameState.expedition_buffer["materials"].get("building_materials", 0)) + int(crate.get("materials", 0))
+		GameState.expedition_buffer["materials"]["stone"] = int(GameState.expedition_buffer["materials"].get("stone", 0)) + int(crate.get("stone", 0))
+		hud.show_toast("Ящик: +%d Тугриков, +%d дерева." % [int(crate.get("tugriki", 0)), int(crate.get("wood", 0))])
+		break
 	_refresh_markers()
 	queue_redraw()
 
-func _enter_group(group: Dictionary) -> void:
+func _open_group(id: String) -> void:
 	var defeated: Array = GameState.expedition_buffer.get("defeated_groups", [])
-	if defeated.has(String(group["id"])):
-		hud.show_toast("Эта группа уже разбита.")
+	if defeated.has(id):
+		hud.show_toast("Эта группа уже зачищена.")
 		return
-	GameState.set_expedition_position(player.global_position)
-	GameState.begin_encounter(group)
-	SceneManager.goto_battle("EXPEDITION")
+	for group in groups:
+		if String(group["id"]) != id:
+			continue
+		GameState.begin_encounter(group)
+		GameState.set_expedition_position(player.global_position)
+		SceneManager.goto_battle("EXPEDITION")
+		return
 
-func _event_rect() -> Rect2:
-	var event: Dictionary = GameState.get_expedition_event()
-	var pos: Dictionary = event.get("position", {"x": 650.0, "y": 300.0})
-	var center := Vector2(float(pos.get("x", 650.0)), float(pos.get("y", 300.0)))
-	return Rect2(center - Vector2(44, 44), Vector2(88, 88))
+func _open_event() -> void:
+	var event := GameState.get_expedition_event()
+	if event.is_empty() or bool(event.get("resolved", false)):
+		hud.show_toast("Событие уже решено.")
+		return
+	event_modal.open(event)
 
 func _return_to_hub(success: bool) -> void:
-	GameState.set_expedition_position(player.global_position)
-	var summary := GameState.complete_expedition(success)
+	if is_instance_valid(player):
+		GameState.set_expedition_position(player.global_position)
+	if success:
+		GameState.complete_expedition(true)
 	SceneManager.goto_lounge()
 
 func _on_save() -> void:
 	if GameState.save_game():
-		hud.show_toast("Сохранено: вылазка №%d" % int(GameState.hub_state.get("expedition_day", 1)))
+		hud.show_toast("Сохранено: двор, день %d" % int(GameState.hub_state.get("expedition_day", 1)))
 	else:
 		hud.show_toast("Ошибка сохранения")
 
-func _publish_web() -> void:
-	if not OS.has_feature("web") or player == null:
-		return
-	var scale := _css_scale()
-	var player_screen := get_global_transform_with_canvas() * player.global_position
-	var player_cell := _cell_of(player.global_position)
-	var data := {
-		"player": {"x": player_screen.x * scale.x, "y": player_screen.y * scale.y},
-		"crates": {}, "groups": {}, "exit": {}, "defeated": GameState.expedition_buffer.get("defeated_groups", []),
-		"buffer": GameState.expedition_buffer.duplicate(true),
-		"grid": {
-			"cell": CELL, "cols": GRID_SIZE.x, "rows": GRID_SIZE.y,
-			"player_cell": {"x": player_cell.x, "y": player_cell.y},
-		},
-	}
-	for crate in crates:
-		var r: Rect2 = crate["rect"]
-		var p := get_global_transform_with_canvas() * r.get_center()
-		data["crates"][String(crate["id"])] = {"x": p.x * scale.x, "y": p.y * scale.y, "looted": GameState.expedition_buffer.get("crates_looted", []).has(String(crate["id"]))}
-	for group in groups:
-		var r: Rect2 = group["rect"]
-		var p := get_global_transform_with_canvas() * r.get_center()
-		data["groups"][String(group["id"])] = {"x": p.x * scale.x, "y": p.y * scale.y, "name": String(group["name"]), "defeated": GameState.expedition_buffer.get("defeated_groups", []).has(String(group["id"]))}
-	var exit_p := get_global_transform_with_canvas() * _exit_rect.get_center()
-	data["exit"] = {"x": exit_p.x * scale.x, "y": exit_p.y * scale.y}
-	var event_rect := _event_rect()
-	var event_p := get_global_transform_with_canvas() * event_rect.get_center()
-	var event: Dictionary = GameState.get_expedition_event()
-	data["event"] = {
-		"id": String(event.get("id", "")),
-		"title": String(event.get("title", "")),
-		"resolved": bool(event.get("resolved", false)),
-		"choice": String(event.get("choice", "")),
-		"x": event_p.x * scale.x, "y": event_p.y * scale.y,
-	}
-	JavaScriptBridge.eval("window.__dymok_expedition = " + JSON.stringify(data))
+func _event_rect() -> Rect2:
+	var event := GameState.get_expedition_event()
+	var position: Dictionary = event.get("position", {})
+	if position.is_empty():
+		return Rect2(0, 0, 0, 0)
+	return Rect2(Vector2(float(position["x"]), float(position["y"])) - Vector2(44, 44), Vector2(88, 88))
 
 func _css_scale() -> Vector2:
+	if not OS.has_feature("web"):
+		return Vector2.ONE
 	var vp := get_viewport().get_visible_rect().size
 	var cw := float(JavaScriptBridge.eval("window.innerWidth", true))
 	var ch := float(JavaScriptBridge.eval("window.innerHeight", true))
@@ -595,29 +672,58 @@ func _css_scale() -> Vector2:
 		return Vector2.ONE
 	return Vector2(cw / vp.x, ch / vp.y)
 
+func _screen_point(world: Vector2, css: Vector2) -> Dictionary:
+	var screen := get_global_transform_with_canvas() * world
+	return {"x": screen.x * css.x, "y": screen.y * css.y}
+
+func _publish_web() -> void:
+	if not OS.has_feature("web"):
+		return
+	var css := _css_scale()
+	var data := {
+		"crates": {}, "groups": {}, "defeated": GameState.expedition_buffer.get("defeated_groups", []),
+		"buffer": GameState.expedition_buffer.duplicate(true),
+		"grid": {"cell": CELL, "cols": GRID_SIZE.x, "rows": GRID_SIZE.y,
+			"fine_cell": FINE_CELL, "fine_cols": FINE_SIZE.x, "fine_rows": FINE_SIZE.y,
+			"player_cell": _cell_of(player.global_position) if is_instance_valid(player) else Vector2i(-1, -1),
+			"blocked": _walk_blocked.count(true)},
+	}
+	if is_instance_valid(player):
+		data["player"] = _screen_point(player.global_position, css)
+		data["player_screen_height"] = PLAYER_HEIGHT * player.camera.zoom.y * css.y
+	for crate in crates:
+		var rect: Rect2 = crate["rect"]
+		var point := _screen_point(rect.get_center(), css)
+		point["looted"] = (GameState.expedition_buffer.get("crates_looted", []) as Array).has(String(crate["id"]))
+		data["crates"][String(crate["id"])] = point
+	for group in groups:
+		var center := _cell_center(group["cell"])
+		var point := _screen_point(center, css)
+		point["name"] = String(group.get("name", ""))
+		point["defeated"] = (GameState.expedition_buffer.get("defeated_groups", []) as Array).has(String(group["id"]))
+		data["groups"][String(group["id"])] = point
+	data["exit"] = _screen_point(_exit_rect.get_center(), css)
+	var event := GameState.get_expedition_event()
+	if not event.is_empty():
+		var ep := _screen_point(_event_rect().get_center(), css)
+		data["event"] = {
+			"id": String(event.get("id", "")), "title": String(event.get("title", "")),
+			"resolved": bool(event.get("resolved", false)),
+			"choice": String(event.get("choice", "")),
+			"x": ep["x"], "y": ep["y"],
+		}
+	data["foreground"] = _foreground_nodes.size()
+	JavaScriptBridge.eval("window.__dymok_expedition = " + JSON.stringify(data))
+
 func _draw() -> void:
-	# Restrained marker frame and exit mark; no bright neon wash.
+	# A small stencilled exit sign, not a full-screen green pad.
+	var sign_rect := Rect2(_exit_rect.position + Vector2(20, 22), Vector2(82, 38))
+	draw_rect(sign_rect, Color(0.045, 0.085, 0.065, 0.82))
+	draw_rect(sign_rect, Color(0.62, 0.74, 0.42, 0.88), false, 1.5)
+	var font := ThemeDB.fallback_font
+	draw_string(font, sign_rect.position + Vector2(9, 24), "ВЫХОД", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.80, 0.88, 0.66))
 	if not _active_marker.is_empty():
-		var rect: Rect2 = _active_marker["rect"]
-		draw_rect(rect.grow(4), Color(0.45, 0.36, 0.21, 0.07))
-		var edge := Color(0.72, 0.58, 0.33, 0.62)
-		var tick := 18.0
-		draw_line(rect.position, rect.position + Vector2(tick, 0), edge, 2.0)
-		draw_line(rect.position, rect.position + Vector2(0, tick), edge, 2.0)
-		var top_right := rect.position + Vector2(rect.size.x, 0)
-		draw_line(top_right, top_right + Vector2(-tick, 0), edge, 2.0)
-		draw_line(top_right, top_right + Vector2(0, tick), edge, 2.0)
-		var bottom_left := rect.position + Vector2(0, rect.size.y)
-		draw_line(bottom_left, bottom_left + Vector2(tick, 0), edge, 2.0)
-		draw_line(bottom_left, bottom_left + Vector2(0, -tick), edge, 2.0)
-		var bottom_right := rect.end
-		draw_line(bottom_right, bottom_right + Vector2(-tick, 0), edge, 2.0)
-		draw_line(bottom_right, bottom_right + Vector2(0, -tick), edge, 2.0)
-	var center := _exit_rect.get_center()
-	draw_circle(center, 56.0, Color(0.36, 0.28, 0.16, 0.08))
-	draw_rect(_exit_rect, Color(0.24, 0.18, 0.11, 0.20))
-	draw_rect(_exit_rect, Color(0.68, 0.53, 0.29, 0.64), false, 2.0)
-	for i in range(2):
-		var x := center.x - 12.0 + float(i) * 18.0
-		draw_line(Vector2(x + 8, center.y - 18), Vector2(x - 6, center.y), Color(0.78, 0.65, 0.40, 0.86), 3.0)
-		draw_line(Vector2(x - 6, center.y), Vector2(x + 8, center.y + 18), Color(0.78, 0.65, 0.40, 0.86), 3.0)
+		var rect: Rect2 = _active_marker.get("rect", Rect2())
+		if rect.size.x > 0.0:
+			draw_rect(rect.grow(6.0), Color(0.95, 0.75, 0.32, 0.12))
+			draw_rect(rect.grow(6.0), Color(0.95, 0.75, 0.32, 0.82), false, 2.0)

@@ -1,7 +1,8 @@
 class_name WorldHUD
 extends CanvasLayer
 
-## Hub and expedition HUD: compact dark status strip and reachable actions.
+## Compact hub/expedition HUD: a thin status strip, location title and a small
+## action grid. The world stays readable; no full-width web-card header.
 
 signal party_requested()
 signal passive_requested()
@@ -29,89 +30,24 @@ var _hint: Label
 var _hint_panel: PanelContainer
 var _buttons: Dictionary = {}
 var _mobile: bool = false
-var _button_height: int = 46
-var _font: int = 14
+var _button_height: int = 36
+var _font: int = 13
 var _expedition_mode: bool = false
-var _portraits: Array[PortraitView] = []
+var _nav: GridContainer
 
 func _ready() -> void:
 	layer = 12
 	_mobile = is_mobile_layout()
-	_button_height = 84 if _mobile else 46
-	_font = 17 if _mobile else 14
+	_button_height = 84 if _mobile else 36
+	_font = 15 if _mobile else 12
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
-	_top = PanelContainer.new()
-	_top.anchor_left = 0.0
-	_top.anchor_right = 1.0
-	_top.offset_left = 10
-	_top.offset_right = -10
-	_top.offset_top = 8
-	_top.offset_bottom = 8 + (132 if _mobile else 82)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.045, 0.043, 0.039, 0.98)
-	style.border_color = Color(0.25, 0.22, 0.17, 0.95)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(3)
-	_top.add_theme_stylebox_override("panel", style)
-	_root.add_child(_top)
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 12)
-	margin.add_theme_constant_override("margin_right", 12)
-	margin.add_theme_constant_override("margin_top", 6)
-	margin.add_theme_constant_override("margin_bottom", 6)
-	_top.add_child(margin)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	margin.add_child(row)
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 1)
-	row.add_child(info)
-	_title = _make_label("ЛАУНДЖ-БАР «ДЫМОК»", _font + 1, BRASS)
-	info.add_child(_title)
-	_subtitle = _make_label("Новосибирск · Немировича 147", _font - 3, MUTED)
-	info.add_child(_subtitle)
-	_currency = _make_label("", _font - 1, INK)
-	info.add_child(_currency)
-	_materials = _make_label("", _font - 3, Color(0.66, 0.65, 0.57))
-	info.add_child(_materials)
-	_day = _make_label("", _font - 3, RUST)
-	info.add_child(_day)
-	var portrait_row := HBoxContainer.new()
-	portrait_row.add_theme_constant_override("separation", 3)
-	portrait_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait_row.visible = not _mobile
-	row.add_child(portrait_row)
-	for i in range(4):
-		var portrait := PortraitView.new()
-		portrait.custom_minimum_size = Vector2(32, 32)
-		portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		portrait_row.add_child(portrait)
-		_portraits.append(portrait)
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 5)
-	row.add_child(actions)
-	_add_button(actions, "party", "Отряд\n(1+3)", party_requested, 90 if _mobile else 70)
-	_add_button(actions, "passive", "Пассивки", passive_requested, 100 if _mobile else 82)
-	_add_button(actions, "save", "Сохранить", save_requested, 96 if _mobile else 82)
-	_add_button(actions, "menu", "Меню", menu_requested, 80 if _mobile else 64)
-	_add_button(actions, "justice", "Дела", justice_requested, 72 if _mobile else 60)
-	_add_button(actions, "expedition", "Выйти", expedition_requested, 116 if _mobile else 86)
-	_add_button(actions, "return", "В лаундж", return_requested, 116 if _mobile else 86)
-	_buttons["expedition"].visible = false
-	_buttons["return"].visible = false
-	_toast_panel = _make_banner(BRASS)
-	_toast = _toast_panel.get_meta("label")
-	_toast_panel.visible = false
-	_root.add_child(_toast_panel)
-	_hint_panel = _make_banner(Color(0.60, 0.57, 0.48))
-	_hint = _hint_panel.get_meta("label")
-	_hint_panel.visible = false
-	_root.add_child(_hint_panel)
-	_place_banners()
+	_build_status()
+	_build_location()
+	_build_nav()
+	_build_messages()
 	refresh_state()
 
 static func is_mobile_layout() -> bool:
@@ -127,51 +63,138 @@ static func is_mobile_layout() -> bool:
 	var window_size := DisplayServer.window_get_size()
 	return window_size.x > 0.0 and (window_size.y < 660.0 or window_size.x < 1000.0)
 
-func _make_banner(color: Color) -> PanelContainer:
-	var panel := PanelContainer.new()
+func _panel_style(bg: Color, border: Color, border_left: int = 1) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.038, 0.036, 0.032, 0.95)
-	style.border_color = Color(color.r, color.g, color.b, 0.62)
+	style.bg_color = bg
+	style.border_color = border
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(3)
-	panel.add_theme_stylebox_override("panel", style)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var label := _make_label("", 16 if _mobile else _font, color)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_child(label)
-	panel.set_meta("label", label)
-	return panel
+	style.border_width_left = border_left
+	style.set_corner_radius_all(2)
+	return style
 
-func _place_banners() -> void:
-	var view_size := get_viewport().get_visible_rect().size
-	if _mobile:
-		var toast_width := maxi(320, mini(720, int(view_size.x) - 24))
-		var side := (view_size.x - toast_width) * 0.5
-		_toast_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE, false)
-		_toast_panel.offset_left = side
-		_toast_panel.offset_right = -side
-		_toast_panel.offset_top = -58
-		_toast_panel.offset_bottom = -18
-		var hint_width := maxi(240, mini(480, int(view_size.x) - 340))
-		_hint_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT, false)
-		_hint_panel.offset_left = 12
-		_hint_panel.offset_right = 12 + hint_width
-		_hint_panel.offset_top = -58
-		_hint_panel.offset_bottom = -18
-	else:
-		_toast_panel.set_anchors_preset(Control.PRESET_CENTER_TOP, false)
-		_toast_panel.offset_left = -420
-		_toast_panel.offset_right = 420
-		_toast_panel.offset_top = 124
-		_toast_panel.offset_bottom = 162
-		_hint_panel.set_anchors_preset(Control.PRESET_CENTER_TOP, false)
-		_hint_panel.offset_left = -420
-		_hint_panel.offset_right = 420
-		_hint_panel.offset_top = 168
-		_hint_panel.offset_bottom = 198
+func _build_status() -> void:
+	_top = PanelContainer.new()
+	_top.anchor_left = 0.0
+	_top.anchor_right = 0.0
+	_top.anchor_top = 0.0
+	_top.anchor_bottom = 0.0
+	_top.offset_left = 10
+	_top.offset_right = 10 + (470 if _mobile else 356)
+	_top.offset_top = 8
+	_top.offset_bottom = 8 + (74 if _mobile else 48)
+	_top.add_theme_stylebox_override("panel", _panel_style(
+		Color(0.035, 0.033, 0.030, 0.88), Color(0.30, 0.25, 0.17, 0.82), 2
+	))
+	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_top)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 9)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_top", 5)
+	margin.add_theme_constant_override("margin_bottom", 5)
+	_top.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 1)
+	margin.add_child(box)
+	var row_one := HBoxContainer.new()
+	row_one.add_theme_constant_override("separation", 8)
+	box.add_child(row_one)
+	_currency = _make_label("", _font, INK)
+	_currency.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row_one.add_child(_currency)
+	_day = _make_label("", _font - 2, RUST)
+	_day.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row_one.add_child(_day)
+	var row_two := HBoxContainer.new()
+	row_two.add_theme_constant_override("separation", 8)
+	box.add_child(row_two)
+	_materials = _make_label("", _font - 3, Color(0.66, 0.65, 0.57))
+	_materials.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row_two.add_child(_materials)
+
+func _build_location() -> void:
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	center.offset_top = 7
+	center.offset_bottom = 54 if _mobile else 44
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(center)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", -1)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(box)
+	_title = _make_label("ЛАУНДЖ-БАР «ДЫМОК»", _font + 4, BRASS)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.add_theme_color_override("font_shadow_color", Color(0.02, 0.02, 0.02, 0.92))
+	_title.add_theme_constant_override("shadow_offset_x", 2)
+	_title.add_theme_constant_override("shadow_offset_y", 2)
+	box.add_child(_title)
+	_subtitle = _make_label("Новосибирск · Немировича 147", _font - 4, MUTED)
+	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_subtitle)
+
+func _build_nav() -> void:
+	_nav = GridContainer.new()
+	_nav.columns = 3
+	_nav.add_theme_constant_override("h_separation", 3)
+	_nav.add_theme_constant_override("v_separation", 3)
+	_nav.anchor_left = 1.0
+	_nav.anchor_right = 1.0
+	_nav.anchor_top = 0.0
+	_nav.anchor_bottom = 0.0
+	_nav.offset_left = -(310 if _mobile else 270)
+	_nav.offset_right = -10
+	_nav.offset_top = 8
+	_nav.offset_bottom = 8 + (174 if _mobile else 78)
+	_root.add_child(_nav)
+	_add_button("party", "Отряд", party_requested, 86)
+	_add_button("passive", "Древо", passive_requested, 86)
+	_add_button("save", "Сохр.", save_requested, 86)
+	_add_button("menu", "Меню", menu_requested, 86)
+	_add_button("justice", "Дела", justice_requested, 86)
+	_add_button("expedition", "Выйти", expedition_requested, 86)
+	_buttons["expedition"].visible = false
+	_add_button("return", "Лаундж", return_requested, 86)
+	_buttons["return"].visible = false
+
+func _build_messages() -> void:
+	_toast_panel = PanelContainer.new()
+	_toast_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_toast_panel.offset_left = -(220 if not _mobile else 300)
+	_toast_panel.offset_right = (220 if not _mobile else 300)
+	_toast_panel.offset_top = -62
+	_toast_panel.offset_bottom = -16
+	_toast_panel.add_theme_stylebox_override("panel", _panel_style(
+		Color(0.035, 0.033, 0.030, 0.92), Color(BRASS.r, BRASS.g, BRASS.b, 0.58)
+	))
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_toast_panel)
+	_toast = _make_label("", _font, INK)
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_toast_panel.add_child(_toast)
+	_toast_panel.visible = false
+
+	_hint_panel = PanelContainer.new()
+	_hint_panel.anchor_left = 0.0
+	_hint_panel.anchor_right = 0.0
+	_hint_panel.anchor_top = 1.0
+	_hint_panel.anchor_bottom = 1.0
+	_hint_panel.offset_left = 10
+	_hint_panel.offset_right = 10 + (420 if _mobile else 300)
+	_hint_panel.offset_top = -54 if _mobile else -42
+	_hint_panel.offset_bottom = -10
+	_hint_panel.add_theme_stylebox_override("panel", _panel_style(
+		Color(0.035, 0.033, 0.030, 0.84), Color(0.40, 0.35, 0.24, 0.62)
+	))
+	_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_hint_panel)
+	_hint = _make_label("", _font - 2, Color(0.80, 0.76, 0.65))
+	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hint.clip_text = true
+	_hint_panel.add_child(_hint)
+	_hint_panel.visible = false
 
 func _make_label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
@@ -187,27 +210,26 @@ func _button_style(bg: Color, border: Color) -> StyleBoxFlat:
 	style.bg_color = bg
 	style.border_color = border
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(3)
+	style.set_corner_radius_all(2)
 	return style
 
-func _add_button(parent: Control, key: String, text: String, signal_ref: Signal, width: int) -> void:
+func _add_button(key: String, text: String, signal_ref: Signal, width: int) -> void:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(width, _button_height)
-	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	button.add_theme_font_size_override("font_size", maxi(12, _font - 2))
+	button.custom_minimum_size = Vector2(width + (24 if _mobile else 0), _button_height)
+	button.add_theme_font_size_override("font_size", maxi(11, _font - 1))
 	button.clip_text = true
 	button.add_theme_stylebox_override("normal", _button_style(
-		Color(0.10, 0.095, 0.085, 0.97), Color(0.30, 0.26, 0.19, 0.95)
+		Color(0.075, 0.070, 0.060, 0.90), Color(0.28, 0.24, 0.18, 0.92)
 	))
 	button.add_theme_stylebox_override("hover", _button_style(
-		Color(0.16, 0.14, 0.11, 0.98), Color(0.62, 0.48, 0.26, 0.95)
+		Color(0.14, 0.12, 0.09, 0.96), Color(0.62, 0.48, 0.26, 0.95)
 	))
 	button.add_theme_stylebox_override("pressed", _button_style(
 		Color(0.20, 0.16, 0.10, 0.98), Color(0.76, 0.60, 0.32, 0.95)
 	))
 	button.pressed.connect(func() -> void: signal_ref.emit())
-	parent.add_child(button)
+	_nav.add_child(button)
 	_buttons[key] = button
 
 func set_context(title: String, subtitle: String, expedition_mode: bool = false) -> void:
@@ -224,35 +246,19 @@ func set_context(title: String, subtitle: String, expedition_mode: bool = false)
 func add_expedition_button(parent: Control) -> void:
 	if _buttons.has("expedition"):
 		return
-	var button := Button.new()
-	button.text = "Выйти на вылазку"
-	button.custom_minimum_size = Vector2(150 if not _mobile else 230, _button_height)
-	button.add_theme_font_size_override("font_size", maxi(12, _font - 2))
-	button.add_theme_stylebox_override("normal", _button_style(
-		Color(0.14, 0.10, 0.06, 0.98), Color(0.62, 0.47, 0.24, 0.95)
-	))
-	button.pressed.connect(func() -> void: expedition_requested.emit())
-	parent.add_child(button)
-	_buttons["expedition"] = button
+	_add_button("expedition", "Выйти", expedition_requested, 86)
+	_buttons["expedition"].visible = not _expedition_mode
 
 func add_return_button(parent: Control) -> void:
 	if _buttons.has("return"):
 		return
-	var button := Button.new()
-	button.text = "В Лаундж-бар"
-	button.custom_minimum_size = Vector2(150 if not _mobile else 220, _button_height)
-	button.add_theme_font_size_override("font_size", maxi(12, _font - 2))
-	button.add_theme_stylebox_override("normal", _button_style(
-		Color(0.10, 0.11, 0.10, 0.98), Color(0.46, 0.44, 0.35, 0.95)
-	))
-	button.pressed.connect(func() -> void: return_requested.emit())
-	parent.add_child(button)
-	_buttons["return"] = button
+	_add_button("return", "Лаундж", return_requested, 86)
+	_buttons["return"].visible = _expedition_mode
 
 func refresh_state() -> void:
 	if not is_instance_valid(_currency):
 		return
-	_currency.text = "Тугрики %d   ·   Жижа %d   ·   Премии %d" % [
+	_currency.text = "Тугрики %d   Жижа %d   Премии %d" % [
 		GameState.wallet.tugriki, GameState.wallet.zhizha, GameState.wallet.premii
 	]
 	_materials.text = "Дерево %d · Строймат %d · Камень %d" % [
@@ -265,20 +271,12 @@ func refresh_state() -> void:
 	var prison_debuff := int(GameState.hub_state.get("prison_debuff", 0))
 	var flags := ""
 	if wanted > 0:
-		flags += "   ·   РОЗЫСК: %d" % wanted
+		flags += " · РОЗЫСК %d" % wanted
 	if prison_cycles > 0:
-		flags += "   ·   ТЮРЬМА: %d" % prison_cycles
+		flags += " · ТЮРЬМА %d" % prison_cycles
 	if prison_debuff > 0:
-		flags += "   ·   СУДИМОСТЬ: %d" % prison_debuff
+		flags += " · СУДИМОСТЬ %d" % prison_debuff
 	_day.text = "Вылазка №%d%s" % [int(GameState.hub_state.get("expedition_day", 1)), flags]
-	for i in range(_portraits.size()):
-		var party: Array = GameState.active_party_ids
-		if i < party.size():
-			var id := String(party[i])
-			_portraits[i].set_character(id, id, BRASS)
-			_portraits[i].custom_minimum_size = Vector2(32, 32)
-		else:
-			_portraits[i].visible = false
 	if OS.has_feature("web"):
 		var data := {
 			"title": _title.text,
@@ -296,6 +294,12 @@ func refresh_state() -> void:
 				"x": rect.get_center().x * scale.x, "y": rect.get_center().y * scale.y,
 				"w": rect.size.x * scale.x, "h": rect.size.y * scale.y, "visible": button.visible,
 			}
+		data["status"] = {
+			"x": _top.get_global_rect().position.x * scale.x,
+			"y": _top.get_global_rect().position.y * scale.y,
+			"w": _top.get_global_rect().size.x * scale.x,
+			"h": _top.get_global_rect().size.y * scale.y,
+		}
 		JavaScriptBridge.eval("window.__dymok_world_hud = " + JSON.stringify(data))
 
 func _css_scale() -> Vector2:
@@ -321,3 +325,4 @@ func show_toast(text: String, duration: float = 3.0) -> void:
 	var tween := create_tween()
 	tween.tween_interval(duration)
 	tween.tween_property(_toast, "modulate:a", 0.0, 0.5)
+	tween.tween_callback(func() -> void: _toast_panel.visible = false)

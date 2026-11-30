@@ -162,10 +162,10 @@ func _grid_metrics() -> Dictionary:
 			"unit_scale": 1.65,
 		}
 	return {
-		"tile_w": 72.0,
-		"tile_h": 36.0,
-		"origin": Vector2(640, 280),
-		"unit_scale": 1.0,
+		"tile_w": 64.0,
+		"tile_h": 32.0,
+		"origin": Vector2(600, 300),
+		"unit_scale": 1.2,
 	}
 
 # --- Сборка поля -------------------------------------------------------------
@@ -202,10 +202,15 @@ func _setup_battlefield() -> void:
 	]:
 		for position in _terrain_cells(cell_type):
 			grid.set_cell(position, cell_type)
+	# The baked dumpster and barrels are visual foreground props. Their
+	# movement/LOS flags stay explicit so selection never depends on the art.
+	for cell in [Vector2i(8, 6), Vector2i(8, 7)]:
+		grid.set_obstacle_flags(cell, true, true, true)
+	grid.set_obstacle_flags(Vector2i(2, 4), true, false, true)
 
 	_setup_roster_equipment()
 	_load_expedition_consumables()
-	var ally_cells: Array[Vector2i] = [Vector2i(4, 4), Vector2i(3, 4), Vector2i(4, 3), Vector2i(5, 4)]
+	var ally_cells: Array[Vector2i] = [Vector2i(3, 5), Vector2i(4, 5), Vector2i(3, 4), Vector2i(5, 4)]
 	var ally_colors: Array[Color] = [
 		Color(0.36, 0.64, 0.95), Color(0.94, 0.45, 0.58), Color(0.55, 0.84, 0.45), Color(0.96, 0.76, 0.32)
 	]
@@ -235,7 +240,7 @@ func _setup_battlefield() -> void:
 		enemy_defs = [
 			{"id": "foe_1", "name": "Враг 1", "cell": Vector2i(7, 2)},
 			{"id": "foe_2", "name": "Враг 2", "cell": Vector2i(8, 3)},
-			{"id": "foe_3", "name": "Враг 3", "cell": Vector2i(6, 3)},
+			{"id": "foe_3", "name": "Враг 3", "cell": Vector2i(7, 4)},
 		]
 	var foe_stats: Array = [[5, 5, 5, 4, 4, 5, 4], [5, 4, 6, 4, 4, 5, 4], [4, 6, 5, 4, 5, 6, 4]]
 	var foe_colors: Array[Color] = [Color(0.86, 0.24, 0.24), Color(0.72, 0.18, 0.30), Color(0.92, 0.35, 0.18)]
@@ -400,13 +405,13 @@ func _terrain_cells(cell_type: GridModel.CellType) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	match cell_type:
 		GridModel.CellType.WALL:
-			result = [Vector2i(4, 0), Vector2i(5, 0), Vector2i(0, 2), Vector2i(0, 3), Vector2i(9, 6), Vector2i(9, 7)]
+			result = [Vector2i(4, 0), Vector2i(5, 0), Vector2i(0, 2), Vector2i(0, 3), Vector2i(9, 6)]
 		GridModel.CellType.LOW_OBSTACLE:
-			result = [Vector2i(3, 3), Vector2i(3, 4), Vector2i(6, 2), Vector2i(6, 3), Vector2i(4, 6)]
+			result = [Vector2i(3, 3), Vector2i(6, 2), Vector2i(4, 6), Vector2i(2, 4)]
 		GridModel.CellType.HIGH_OBSTACLE:
-			result = [Vector2i(5, 5), Vector2i(5, 6), Vector2i(2, 4)]
+			result = [Vector2i(5, 5), Vector2i(5, 6), Vector2i(8, 6), Vector2i(8, 7)]
 		GridModel.CellType.PIT:
-			result = [Vector2i(7, 7), Vector2i(7, 8), Vector2i(8, 7), Vector2i(8, 8)]
+			result = [Vector2i(7, 7), Vector2i(7, 8), Vector2i(8, 8)]
 	return result
 
 func _setup_roster_equipment() -> void:
@@ -551,13 +556,29 @@ func _add_unit(
 	p_character: CharacterData,
 	p_visual_scale: float
 ) -> void:
+	var cell := _safe_spawn_cell(p_cell)
 	var unit := GridUnit.new()
-	unit.setup(p_id, p_name, p_ally, p_cell, p_facing, p_color, p_character.move_range, p_character)
+	unit.setup(p_id, p_name, p_ally, cell, p_facing, p_color, p_character.move_range, p_character)
 	unit.set_visual_scale(p_visual_scale)
-	unit.position = grid.grid_to_world(p_cell) + UNIT_OFFSET
+	unit.position = grid.grid_to_world(cell) + UNIT_OFFSET
 	add_child(unit)
 	units.append(unit)
-	grid.set_unit(p_cell, p_facing, p_ally, GridModel.STATE_ACTIVE)
+	grid.set_unit(cell, p_facing, p_ally, GridModel.STATE_ACTIVE)
+
+## Never place a unit on a wall, prop, pit or occupied cell because a scene
+## spawn point drifted away from the art. This is also the E2E contract.
+func _safe_spawn_cell(requested: Vector2i) -> Vector2i:
+	if grid.in_bounds(requested) and grid.is_walkable(requested) and not grid.has_unit(requested):
+		return requested
+	for radius in range(1, 5):
+		for dx in range(-radius, radius + 1):
+			for dy in range(-radius, radius + 1):
+				if absi(dx) != radius and absi(dy) != radius:
+					continue
+				var candidate := requested + Vector2i(dx, dy)
+				if grid.in_bounds(candidate) and grid.is_walkable(candidate) and not grid.has_unit(candidate):
+					return candidate
+	return requested
 
 func _weapon_item(character_id: String) -> Dictionary:
 	return equipment.get_equipped_item(character_id, int(EquipmentSystem.Slot.WEAPON))
@@ -1461,7 +1482,10 @@ func _skill_has_effect(skill: SkillData, effect_id: String) -> bool:
 func _select_enemy(unit: GridUnit) -> void:
 	if unit == null or unit.is_ally:
 		return
+	if selected_enemy != null and selected_enemy != unit:
+		selected_enemy.set_selected(false)
 	selected_enemy = unit
+	unit.set_selected(true)
 	_los_target = unit.cell
 	_los_blocker = LineOfSight.get_blocking_cell(grid, current_unit.cell, unit.cell)
 	_los_ok = _los_blocker == GridModel.NO_CELL
@@ -1912,6 +1936,8 @@ func _handle_hover(pos: Vector2) -> void:
 			_clear_los_preview()
 
 func _clear_target_selection() -> void:
+	if selected_enemy != null:
+		selected_enemy.set_selected(false)
 	selected_enemy = null
 	_clear_los_preview()
 	_refresh_actions()
@@ -1928,6 +1954,7 @@ func _select_unit(unit: GridUnit) -> void:
 		if hud != null:
 			hud.set_targeting(false, -1, "")
 	if selected_enemy != null:
+		selected_enemy.set_selected(false)
 		selected_enemy = null
 		_clear_los_preview()
 	if selected_unit != null:
@@ -2358,6 +2385,19 @@ func _publish_web_debug() -> void:
 		rects["timeline_debug"] = hud.get_debug_timeline()
 	rects["current_id"] = _current_id
 	rects["team_preset_index"] = team_preset
+	var foreground_cells: Array = []
+	for y in range(grid.height):
+		for x in range(grid.width):
+			var cell := Vector2i(x, y)
+			if grid.is_foreground_occluder(cell):
+				foreground_cells.append({
+					"x": x, "y": y,
+					"blocks_movement": grid.blocks_movement(cell),
+					"blocks_los": grid.blocks_los(cell),
+				})
+	rects["foreground_cells"] = foreground_cells
+	rects["grid"] = {"w": grid.width, "h": grid.height,
+		"tile_w": grid.tile_width, "tile_h": grid.tile_height}
 	rects["quick_items"] = quick_items.duplicate(true)
 	rects["auto_mode"] = auto_mode
 	rects["inspect_mode"] = inspect_mode
@@ -2386,6 +2426,7 @@ func _publish_web_debug() -> void:
 			"ultimate": economy.ultimate.get_percent() if economy != null else 0,
 			"state": unit.state,
 			"ko_bar": unit.ko_bar,
+			"selected": unit._selected,
 			"screen_x": screen_pos.x * scale.x,
 			"screen_y": screen_head.y * scale.y,
 			"visual_scale": unit.visual_scale,

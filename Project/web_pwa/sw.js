@@ -1,5 +1,5 @@
 /* Дымок: версионированный offline-cache. IndexedDB (user:// сохранения) не трогаем. */
-const CACHE_VERSION = 'dymok-v9-task9';
+const CACHE_VERSION = 'dymok-v10-task10';
 const APP_SHELL = [
   './',
   './index.html',

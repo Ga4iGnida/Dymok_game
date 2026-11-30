@@ -9,6 +9,7 @@ var has_target: bool = false
 var keyboard_enabled: bool = true
 var camera: Camera2D
 var actor: WorldActor
+var _tag: Label
 
 func _ready() -> void:
 	collision_layer = 1
@@ -28,6 +29,17 @@ func _ready() -> void:
 	camera.make_current()
 	actor = WorldActor.new("newcomer", 66.0)
 	add_child(actor)
+	_tag = Label.new()
+	_tag.text = "ВЫ"
+	_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tag.add_theme_font_size_override("font_size", 11)
+	_tag.add_theme_color_override("font_color", Color(0.94, 0.84, 0.50))
+	_tag.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02))
+	_tag.add_theme_constant_override("outline_size", 3)
+	_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tag.position = Vector2(-12, -96)
+	_tag.size = Vector2(24, 14)
+	add_child(_tag)
 
 func move_to(point: Vector2) -> void:
 	target_position = point
@@ -36,6 +48,12 @@ func move_to(point: Vector2) -> void:
 func stop() -> void:
 	has_target = false
 	velocity = Vector2.ZERO
+
+func _draw() -> void:
+	# Controlled-character footing ring; the expedition uses this to separate
+	# the hero from a nearby enemy group or a foreground prop.
+	draw_circle(Vector2(0, 2), 22.0, Color(0.02, 0.04, 0.02, 0.45))
+	draw_arc(Vector2(0, 2), 22.0, 0.0, TAU, 28, Color(0.74, 0.86, 0.38), 2.0, true)
 
 func _physics_process(_delta: float) -> void:
 	var direction := Vector2.ZERO
@@ -61,4 +79,8 @@ func _physics_process(_delta: float) -> void:
 	else:
 		velocity = Vector2.ZERO
 	move_and_slide()
-	z_index = int(global_position.y)
+	# Keep the controlled hero readable above nearby group/icon layers while
+	# still sorting behind the large foreground cut-outs.
+	z_index = int(global_position.y) + 20
+	if _tag != null:
+		_tag.position = Vector2(-12, -actor.height - 16.0)

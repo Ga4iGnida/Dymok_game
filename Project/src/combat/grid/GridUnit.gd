@@ -4,7 +4,7 @@ extends Node2D
 ## Board unit: generated pixel sprite with procedural fallback and compact status overlays.
 
 const SPRITE_DIR := "res://assets/generated/sprites/"
-const SPRITE_SCALE := 0.55
+const SPRITE_SCALE := 0.78
 const ENEMY_SPRITE_IDS := {
 	"client_": "enemy_client",
 	"dealer": "enemy_reseller",
@@ -287,6 +287,10 @@ func _draw() -> void:
 		return
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(visual_scale, visual_scale))
 
+	# High-contrast footing keeps the unit readable over baked props.
+	var team_color := Color(0.30, 0.64, 1.0) if is_ally else Color(1.0, 0.28, 0.24)
+	draw_circle(Vector2(0, 4), 18.0, Color(0.02, 0.03, 0.05, 0.42))
+	draw_arc(Vector2(0, 4), 18.0, 0.0, TAU, 28, team_color, 2.5, true)
 	# Name plate stays above the sprite.
 	draw_rect(Rect2(-31, -73, 62, 17), Color(0.03, 0.04, 0.07, 0.82))
 
@@ -305,7 +309,8 @@ func _draw() -> void:
 			Vector2(0, -32), Vector2(28, -16), Vector2(28, 10),
 			Vector2(0, 26), Vector2(-28, 10), Vector2(-28, -16), Vector2(0, -32),
 		])
-		draw_polyline(selected_ring, Color(0.35, 0.75, 1.0), 2.0)
+		var selected_color := Color(0.35, 0.75, 1.0) if is_ally else Color(1.0, 0.35, 0.25)
+		draw_polyline(selected_ring, selected_color, 2.5)
 	if _active:
 		var active_ring := PackedVector2Array([
 			Vector2(0, -36), Vector2(32, -18), Vector2(32, 12),

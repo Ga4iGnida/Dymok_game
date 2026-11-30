@@ -103,6 +103,9 @@ var _status_text: String = ""
 var _selection_text: String = ""
 var _attack_text: String = ""
 var _info_text: String = ""
+var _info_extra: float = 0.0
+var _info_close: Button
+var _info_tween: Tween
 
 var _icon_cache: Dictionary = {}
 
@@ -208,10 +211,10 @@ func _apply_metrics(size: Vector2) -> void:
 	_timeline_height = (
 		2 * _chip_height + _bar_height + 3 * _gap + 2 * _pad
 	)
-	_status_height = maxi(
-		_button_height + 2 * _pad,
-		(6 * _font_size + 2 * _pad + 10) if _mobile else (5 * _font_size + 2 * _pad + 10)
-	)
+	# The description is an on-demand card, not a permanently reserved block.
+	# Mobile hides the desktop save/load/reset buttons, so the base strip can
+	# stay a single status line instead of an empty 44-px-tall bar.
+	_status_height = (_font_size + 2 * _pad + 4) if _mobile else (_button_height + 2 * _pad + 4)
 	_controls_height = _button_height + 2 * _pad
 	_party_height = clampi(roundi(h * 0.52), 300, 380)
 	_card_height = maxi(
@@ -279,7 +282,7 @@ func _apply_layout() -> void:
 	_set_rect(_timeline_panel, center_left, m, center_right, timeline_bottom)
 	_set_rect(
 		_status_panel, center_left, timeline_bottom + gap,
-		center_right, timeline_bottom + gap + _status_height
+		center_right, timeline_bottom + gap + _status_height + _info_extra
 	)
 	_set_rect(_party_panel, m, m, party_right, m + _party_height)
 	_set_rect(
@@ -1053,6 +1056,7 @@ func _backpack_header(text: String) -> void:
 func _backpack_row(icon: Texture2D, title: String, description: String, count: String, action: String, index: int, enabled: bool = true) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var texture := TextureRect.new()
 	texture.texture = icon
 	texture.custom_minimum_size = Vector2(32, 32)
@@ -1061,23 +1065,28 @@ func _backpack_row(icon: Texture2D, title: String, description: String, count: S
 	texture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(texture)
-	var info := VBoxContainer.new()
+	var info := Button.new()
+	info.text = "%s\n%s" % [title, description]
+	info.flat = true
+	info.focus_mode = Control.FOCUS_NONE
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	info.clip_text = true
+	info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var name_label := _make_label(title, _font_size)
-	name_label.clip_text = false
-	info.add_child(name_label)
-	var desc_label := _make_label(description, maxi(9, _font_size - 1))
-	desc_label.add_theme_color_override("font_color", C_MUTED)
-	info.add_child(desc_label)
+	info.custom_minimum_size = Vector2(220, 78)
+	info.add_theme_font_size_override("font_size", maxi(9, _font_size - 1))
+	info.add_theme_color_override("font_color", C_TEXT)
 	row.add_child(info)
 	if not count.is_empty():
 		var count_label := _make_label(count, _font_size)
 		count_label.add_theme_color_override("font_color", C_GOLD)
+		count_label.clip_text = true
 		row.add_child(count_label)
 	if not action.is_empty():
 		var use := _make_button(
-			"backpack_use_%d" % index, action, Callable(),
-			210 if _mobile else 92, false
+			"backpack_use_%d" % index, "Взять" if _mobile else action, Callable(),
+			150 if _mobile else 92, false
 		)
 		use.disabled = not enabled
 		use.pressed.connect(func() -> void: backpack_item_requested.emit(index))
@@ -1157,19 +1166,32 @@ func _build_status_panel() -> void:
 	texts.add_child(_status_label)
 	_info_label = _make_label("", maxi(9, _font_size - 1))
 	_info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info_label.clip_text = false
-	_info_label.custom_minimum_size.y = (
-		(4 * (_font_size - 1) + 8) if _mobile else (3 * (_font_size - 1) + 6)
-	)
+	# One explicit line per description field. Word-wrap inside a hidden,
+	# zero-width container made the status panel explode on mobile.
+	_info_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_info_label.clip_text = true
+	_info_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_info_label.custom_minimum_size.y = 0
+	_info_label.visible = false
 	texts.add_child(_info_label)
 	# Legacy data sources stay intact for the compact status line.
 	_selection_label = _make_label("", _font_size)
 	_attack_label = _make_label("", _font_size)
+	_info_close = _make_button("info_close", "×", hide_info, 26, false)
+	if _mobile:
+		_info_close.custom_minimum_size.x = _button_height
+	_info_close.visible = false
+	row.add_child(_info_close)
 	var save_width := 76 if _mobile else 44
-	row.add_child(_make_button("save", "Сохр", save_requested, save_width, false))
-	row.add_child(_make_button("load", "Загр", load_requested, save_width, false))
-	row.add_child(_make_button("reset", "Сброс", reset_requested, save_width, false))
+	var save_button := _make_button("save", "Сохр", save_requested, save_width, false)
+	var load_button := _make_button("load", "Загр", load_requested, save_width, false)
+	var reset_button := _make_button("reset", "Сброс", reset_requested, save_width, false)
+	save_button.visible = not _mobile
+	load_button.visible = not _mobile
+	reset_button.visible = not _mobile
+	row.add_child(save_button)
+	row.add_child(load_button)
+	row.add_child(reset_button)
 
 func _refresh_status_line() -> void:
 	if _status_label == null:
@@ -1190,12 +1212,37 @@ func _refresh_status_line() -> void:
 func _refresh_info_line() -> void:
 	if _info_label == null:
 		return
-	var text := _info_text if not _info_text.is_empty() else "Наведите или выберите навык/предмет для описания"
-	_info_label.text = text
-	_info_label.tooltip_text = text
+	var visible := not _info_text.is_empty()
+	_info_label.text = _info_text
+	_info_label.tooltip_text = _info_text
+	_info_label.visible = visible
+	if _info_close != null:
+		_info_close.visible = visible
+	if _status_panel != null:
+		_status_panel.visible = (not _mobile) or visible
+	if visible:
+		var lines := mini(3, maxi(1, _info_text.count("\n") + 1 + _info_text.length() / 74))
+		_info_label.custom_minimum_size.y = float(lines * (_font_size + 2) + 4)
+		_info_extra = float(lines * (_font_size + 2) + 6)
+	else:
+		_info_label.custom_minimum_size.y = 0.0
+		_info_extra = 0.0
+	_apply_layout()
 
 func show_info(text: String) -> void:
-	_info_text = text
+	_info_text = text.strip_edges()
+	_refresh_info_line()
+	if _info_tween != null and _info_tween.is_valid():
+		_info_tween.kill()
+	if not _info_text.is_empty():
+		_info_tween = create_tween()
+		_info_tween.tween_interval(9.0)
+		_info_tween.tween_callback(hide_info)
+
+func hide_info() -> void:
+	_info_text = ""
+	if _info_tween != null and _info_tween.is_valid():
+		_info_tween.kill()
 	_refresh_info_line()
 
 func show_skill_info(index: int) -> void:
@@ -1755,9 +1802,13 @@ func get_debug_layout() -> Dictionary:
 		"backpack_open": _backpack_open,
 		"backpack_rows": _backpack_list.get_child_count() if _backpack_list != null else 0,
 		"info_text": _info_text,
+		"info_visible": _info_label != null and _info_label.visible,
+		"info_extra": _info_extra,
+		"status_height": _status_height if _status_panel != null else 0.0,
 		"ultimate_charge": clampi(int(_ultimate_state.get("charge", 0)), 0, 100),
 		"zones": {
 			"timeline": _rect_dict(_timeline_panel),
+			"status": _rect_dict(_status_panel),
 			"party": _rect_dict(_party_panel),
 			"controls": _rect_dict(_controls_panel),
 			"skills": _rect_dict(_skills_panel),

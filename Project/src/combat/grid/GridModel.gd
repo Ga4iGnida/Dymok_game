@@ -22,6 +22,7 @@ var tile_width: float = TILE_WIDTH
 var tile_height: float = TILE_HEIGHT
 
 var _cells: Dictionary = {}
+var _cell_flags: Dictionary = {}
 var _unit_facing: Dictionary = {}
 var _unit_ally: Dictionary = {}
 var _unit_state: Dictionary = {}
@@ -43,6 +44,7 @@ func set_cell(cell: Vector2i, value: CellType) -> void:
 	if not in_bounds(cell):
 		return
 	_cells[cell] = int(value)
+	_cell_flags.erase(cell)
 	if value != CellType.UNIT:
 		_unit_facing.erase(cell)
 		_unit_ally.erase(cell)
@@ -50,9 +52,51 @@ func set_cell(cell: Vector2i, value: CellType) -> void:
 
 func clear_cells() -> void:
 	_cells.clear()
+	_cell_flags.clear()
 	_unit_facing.clear()
 	_unit_ally.clear()
 	_unit_state.clear()
+
+## Separate contracts: a foreground prop may hide a unit visually without
+## blocking movement, shots or clicks. Callers may override any flag per cell.
+func set_obstacle_flags(
+	cell: Vector2i,
+	blocks_movement: bool,
+	blocks_los: bool,
+	foreground_occluder: bool = false
+) -> void:
+	if not in_bounds(cell):
+		return
+	_cell_flags[cell] = {
+		"blocks_movement": blocks_movement,
+		"blocks_los": blocks_los,
+		"foreground_occluder": foreground_occluder,
+	}
+
+func get_obstacle_flags(cell: Vector2i) -> Dictionary:
+	if not in_bounds(cell):
+		return {"blocks_movement": true, "blocks_los": true, "foreground_occluder": false}
+	if _cell_flags.has(cell):
+		return (_cell_flags[cell] as Dictionary).duplicate()
+	var value := get_cell(cell)
+	var movement := value != CellType.EMPTY and value != CellType.UNIT
+	var los := value == CellType.WALL or value == CellType.HIGH_OBSTACLE
+	if value == CellType.UNIT:
+		los = not is_unit_knocked_out(cell)
+	return {
+		"blocks_movement": movement,
+		"blocks_los": los,
+		"foreground_occluder": false,
+	}
+
+func blocks_movement(cell: Vector2i) -> bool:
+	return bool(get_obstacle_flags(cell).get("blocks_movement", true))
+
+func blocks_los(cell: Vector2i) -> bool:
+	return bool(get_obstacle_flags(cell).get("blocks_los", true))
+
+func is_foreground_occluder(cell: Vector2i) -> bool:
+	return bool(get_obstacle_flags(cell).get("foreground_occluder", false))
 
 ## Завершить ход можно только на пустой клетке; нокаутированный — не пустая.
 func is_walkable(cell: Vector2i) -> bool:
@@ -70,12 +114,7 @@ func is_traversable(cell: Vector2i) -> bool:
 func blocks_shot(cell: Vector2i) -> bool:
 	if not in_bounds(cell):
 		return true
-	var value := get_cell(cell)
-	if value == CellType.WALL or value == CellType.HIGH_OBSTACLE:
-		return true
-	if value == CellType.UNIT:
-		return not is_unit_knocked_out(cell)
-	return false
+	return blocks_los(cell)
 
 func set_unit(cell: Vector2i, facing: Facing, is_ally: bool, state: int = STATE_ACTIVE) -> void:
 	if not in_bounds(cell):

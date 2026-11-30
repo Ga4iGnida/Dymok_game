@@ -516,7 +516,7 @@ func roll_expedition_event(event_seed: int = -1) -> Dictionary:
 	var event: Dictionary = EXPEDITION_EVENTS[rng.randi_range(0, EXPEDITION_EVENTS.size() - 1)].duplicate(true)
 	event["resolved"] = false
 	event["choice"] = ""
-	event["position"] = {"x": 620.0, "y": 610.0}
+	event["position"] = {"x": 1050.0, "y": 650.0}
 	return event
 
 func get_expedition_event() -> Dictionary:
